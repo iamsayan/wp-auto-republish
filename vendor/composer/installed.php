@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
-        'name' => 'iamsayan/wp-auto-republish',
+        'name' => 'iamsayan/wp-auto-republish-premium',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '3cced69ba21e37edbcbd26b70c0ae79d7b00123b',
+        'reference' => '25c1f7da00c935ff4594475c3525ceae49ac2743',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -19,10 +19,10 @@
             'aliases' => array(),
             'dev_requirement' => false,
         ),
-        'iamsayan/wp-auto-republish' => array(
+        'iamsayan/wp-auto-republish-premium' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '3cced69ba21e37edbcbd26b70c0ae79d7b00123b',
+            'reference' => '25c1f7da00c935ff4594475c3525ceae49ac2743',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

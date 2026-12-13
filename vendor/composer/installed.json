@@ -83,7 +83,6 @@
                 "yoast/phpunit-polyfills": "^2.0"
             },
             "time": "2026-09-16T21:40:40+00:00",
-            "published-time": "2026-09-16T21:53:56+00:00",
             "type": "wordpress-plugin",
             "extra": {
                 "scripts-description": {

@@ -200,6 +200,8 @@ class Enqueue extends BaseController {
                 $this->ver( 'js/settings-page.min.js' ),
                 true
             );
+            // Outside the array: the free build is reformatted, which drops
+            // comments inside arrays, and the translators note must survive.
             /* translators: 1: total connected accounts, 2: number currently active. */
             $accounts_summary = __( '%1$s connected · %2$s active', 'wp-auto-republish' );
             wp_localize_script( 'revivepress-admin', 'rvpAdminL10n', array(
