@@ -11,7 +11,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * v1.3.7 migration
+ * v1.3.7 migration: drop the retired "next date" action (again, for sites
+ * that re-queued it), the WP-Cron health check and its option.
  */
 function revivepress_1_3_7_migration() {
 	as_unschedule_all_actions( 'wpar/global_schedule_next_date' ); // @phpstan-ignore-line

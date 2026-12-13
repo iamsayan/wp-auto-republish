@@ -10,19 +10,99 @@
 
 namespace RevivePress\Base;
 
+use RevivePress\Core\Rules\RuleStore;
+
 /**
  * Activation class.
  */
 class Activate
 {
 	/**
-	 * Run plugin activation process.
+	 * Run plugin activation process: record the version, create the plugin's
+	 * tables, open the engine gate on a fresh install and flush rewrites.
 	 */
 	public static function activate() {
-		// register action.
-		do_action( 'wpar/plugin_activate' );
+		// Capture the pre-existing version BEFORE it may be written below. Any
+		// site that already ran a released version has it set (1.x wrote it on
+		// admin_init), so this is the reliable "is this an upgrade?" signal.
+		//
+		// Relying on `revivepress_state` alone was wrong: only the unreleased
+		// 2.0 dev shim ever wrote that option, so a direct 1.x → 2.0 upgrade
+		// (the normal wp-admin update path, which silently reactivates the
+		// plugin) was misclassified as a fresh install. That set the engine
+		// gate to "ready" and skipped Engine\Migration entirely, silently
+		// dropping the legacy republish rules and per-post schedules.
+		$installed_version = get_option( 'revivepress_version' );
 
-		// flush permalinks
+		// Store the current version to identify fresh installs and skip migrations on first install.
+		if ( ! $installed_version ) {
+			update_option( 'revivepress_version', REVIVEPRESS_VERSION, false );
+		}
+
+		// Create the dedicated log table. Premium-only file, so guard on its
+		// presence rather than on the licence.
+		if ( class_exists( \RevivePress\Core\Premium\LogStore::class ) ) {
+			\RevivePress\Core\Premium\LogStore::install();
+		}
+
+		// Create the durable schedule + rules tables. Fresh installs start
+		// in the ready state; upgrades migrate through the engine migration.
+		\RevivePress\Engine\ScheduleStore::install();
+
+		RuleStore::install();
+
+		// MCP OAuth storage (clients, hashed codes and tokens).
+		if ( class_exists( \RevivePress\AI\Mcp\OAuth\Store::class ) ) {
+			\RevivePress\AI\Mcp\OAuth\Store::install();
+		}
+
+		if ( ! get_option( 'rvp_schedules_state' ) ) {
+			// A prior plugin version, a 2.0-dev site, or any saved settings are
+			// all proof this is an upgrade with legacy data to carry over. Only
+			// when none of them exist (a genuine first activation) is the
+			// engine gate opened immediately and the migration skipped.
+			$has_legacy = $installed_version
+				|| get_option( 'revivepress_state' )
+				|| get_option( 'wpar_plugin_settings' );
+
+			if ( ! $has_legacy ) {
+				// Fresh install: nothing to migrate — the durable engine
+				// owns the cycle immediately (Global → Rule unification
+				// also seeds the first rule from defaults on first boot).
+				update_option( 'rvp_schedules_state', 'ready', false );
+				update_option( 'revivepress_state', array(
+					'engine'   => 'v2',
+					'migrated' => time(),
+					'v3'       => time(),
+				), false );
+			}
+		}
+
+		self::seed_logging_setting();
+
+		do_action( 'revivepress/plugin_activate' );
+
 		flush_rewrite_rules();
+	}
+
+	/**
+	 * Seed the logging setting as enabled when it has never been saved.
+	 *
+	 * Switching logging off is saved as an explicit '0' (see
+	 * ManagerCallbacks::sanitize_settings()), so only a missing key means
+	 * "never saved"; an explicit opt-out is left alone. The free build strips
+	 * the key on every save and has no log writer, so re-seeding it there is
+	 * harmless.
+	 * Shared by activation and Tools\Updates (upgrades skip activation).
+	 *
+	 * @since 2.0.1
+	 */
+	public static function seed_logging_setting() {
+		$settings = get_option( 'wpar_plugin_settings' );
+		$settings = is_array( $settings ) ? $settings : array();
+		if ( ! isset( $settings['enable_logging'] ) ) {
+			$settings['enable_logging'] = '1';
+			update_option( 'wpar_plugin_settings', $settings );
+		}
 	}
 }

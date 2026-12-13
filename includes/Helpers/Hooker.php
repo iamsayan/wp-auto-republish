@@ -13,7 +13,8 @@ namespace RevivePress\Helpers;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Hooker class.
+ * Hooker trait: hook helpers bound to `$this`, and `revivepress/`-prefixed
+ * action/filter dispatch.
  */
 trait Hooker {
 
@@ -76,30 +77,31 @@ trait Hooker {
 	}
 
 	/**
-	 * Do action with league as prefix
+	 * Fire a `revivepress/{$tag}` action.
+	 *
+	 * @param mixed ...$args The action name without the prefix, then the
+	 *                       arguments passed to the callbacks.
 	 */
 	protected function do_action( ...$args ) {
-		if ( ! isset( $args[0] ) || empty( $args[0] ) ) {
+		if ( empty( $args[0] ) ) {
 			return;
 		}
 
-		$action = 'wpar/' . $args[0];
-		unset( $args[0] );
-
-		\do_action_ref_array( $action, \array_merge( array(), $args ) );
+		\do_action_ref_array( 'revivepress/' . $args[0], \array_slice( $args, 1 ) );
 	}
 
 	/**
-	 * Do filter with league as prefix
+	 * Apply a `revivepress/{$tag}` filter.
+	 *
+	 * @param mixed ...$args The filter name without the prefix, the value to
+	 *                       filter, then any extra arguments.
+	 * @return mixed The filtered value, or null when no name is given.
 	 */
-	protected function do_filter( ...$args ) {
-		if ( ! isset( $args[0] ) || empty( $args[0] ) ) {
+	public function do_filter( ...$args ) {
+		if ( empty( $args[0] ) ) {
 			return;
 		}
 
-		$action = 'wpar/' . $args[0];
-		unset( $args[0] );
-
-		return \apply_filters_ref_array( $action, \array_merge( array(), $args ) );
+		return \apply_filters_ref_array( 'revivepress/' . $args[0], \array_slice( $args, 1 ) );
 	}
 }

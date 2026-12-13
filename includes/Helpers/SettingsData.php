@@ -1,6 +1,6 @@
 <?php
 /**
- * The Metadata and Options.
+ * Post meta and plugin option accessors.
  *
  * @since      1.1.0
  * @package    RevivePress
@@ -13,20 +13,21 @@ namespace RevivePress\Helpers;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Meta & Option class.
+ * Thin wrappers around post meta and the `wpar_plugin_settings` option.
  */
 trait SettingsData
 {
 	/**
-	 * Get meta by post id.
+	 * Read a single post meta value.
 	 *
-	 * @param int          $post_id            Post id for destination where to save.
-	 * @param string       $key                The meta key to retrieve. If no key is provided, fetches all metadata.
-	 * @param string|bool  $default            Default value.
-	 * @param bool         $maybe_unserialize  Whether to serialize data
+	 * @param int    $post_id           Post ID.
+	 * @param string $key               Meta key.
+	 * @param mixed  $default           Returned when the stored value is empty.
+	 * @param bool   $maybe_unserialize Unserialize a serialized string value.
+	 *
 	 * @return mixed
 	 */
-    protected function get_meta( $post_id, $key, $default = false, $maybe_unserialize = false ) {
+	protected function get_meta( $post_id, $key, $default = false, $maybe_unserialize = false ) {
 		$meta = \get_post_meta( $post_id, $key, true );
 		if ( $maybe_unserialize ) {
 			$meta = maybe_unserialize( $meta );
@@ -35,54 +36,62 @@ trait SettingsData
 	}
 
 	/**
-	 * Add new meta by post id.
+	 * Add a post meta value.
 	 *
-	 * @param int    $post_id     Post id for destination where to save.
-	 * @param string $key         Metadata key.
-	 * @param mixed  $value       Metadata value.
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $value   Meta value.
 	 *
-	 * @return mixed
+	 * @return int|false Meta ID, or false on failure.
 	 */
 	protected function add_meta( $post_id, $key, $value ) {
 		return \add_post_meta( $post_id, $key, $value );
 	}
 
 	/**
-	 * Update meta by post id.
+	 * Update a post meta value.
 	 *
-	 * @param int    $post_id     Post id for destination where to save.
-	 * @param string $key         Metadata key.
-	 * @param mixed  $value       Metadata value.
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $value   Meta value.
 	 *
-	 * @return mixed
+	 * @return int|bool Meta ID when added, true on update, false on failure/no change.
 	 */
 	protected function update_meta( $post_id, $key, $value ) {
 		return \update_post_meta( $post_id, $key, $value );
 	}
 
 	/**
-	 * delete meta by post id.
+	 * Delete post meta.
 	 *
-	 * @param int    $post_id     Post id for destination where to save.
-	 * @param string $key         Metadata key.
-	 * @param mixed  $value       Metadata value.
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $value   Only delete entries with this value ('' = all).
 	 *
-	 * @return mixed
+	 * @return bool
 	 */
 	protected function delete_meta( $post_id, $key, $value = '' ) {
 		return \delete_post_meta( $post_id, $key, $value );
 	}
 
 	/**
-	 * retreive plugin data.
+	 * Read one plugin setting.
 	 *
-	 * @param string $key         Option key.
-	 * @param mixed  $value       Default value
+	 * Empty stored values ('', '0', array()) fall back to $default, so a
+	 * stored '0' cannot be told apart from "unset" here. Without a $default
+	 * the setting's shared default (`Defaults::settings()`) is used, so a
+	 * setting means the same thing before and after Settings is first saved.
+	 *
+	 * @param string $key     Setting key.
+	 * @param mixed  $default Returned when the setting is missing or empty.
 	 *
 	 * @return mixed
 	 */
-	protected function get_data( $key, $default = false ) {
+	public function get_data( $key, $default = false ) {
 		$settings = get_option( 'wpar_plugin_settings' );
+		if ( func_num_args() < 2 ) {
+			$default = Defaults::get( $key, false );
+		}
 
 		return ( isset( $settings[ $key ] ) && ! empty( $settings[ $key ] ) ) ? $settings[ $key ] : $default;
 	}

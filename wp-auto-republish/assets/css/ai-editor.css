@@ -1,0 +1,172 @@
+/**
+ * RevivePress — "Write with AI" editor helpers.
+ * Block editor panel, classic metabox and the premium social caption box.
+ */
+.rvp-ai__section + .rvp-ai__section {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid #edf0f3;
+}
+
+.rvp-ai--panel .components-base-control {
+	margin: 0 0 12px;
+}
+
+/*
+ * Classic editor metabox: RevivePress cards, inputs and buttons
+ * (revivepress-ui.min.css). This file is unlayered, so it only sets what the
+ * shared components leave open; values are the plugin's colour tokens.
+ */
+.rvp-ai__field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+}
+
+.rvp-ai__field label {
+	margin: 0;
+	color: #2c3338;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.rvp-ai--classic .rvp-card__body > .rvp-btn {
+	width: 100%;
+}
+
+/* Main column of the RevivePress box: the two cards side by side. The
+   panel (.rvp-editor-box__panel) is the size container. */
+@container (min-width: 640px) {
+	.rvp-ai--classic {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	.rvp-ai--classic > .rvp-ai__error {
+		grid-column: 1 / -1;
+	}
+}
+
+.rvp-ai--classic .rvp-ai__textarea {
+	min-height: 64px !important;
+	font-family: inherit !important;
+	font-size: 13px !important;
+	line-height: 1.5 !important;
+}
+
+.rvp-ai--classic .rvp-ai__results:empty {
+	display: none;
+}
+
+.rvp-ai--classic .rvp-ai__results:not(:empty) {
+	margin-top: 0;
+}
+
+.rvp-ai__muted {
+	margin: 4px 0;
+	color: #646970;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.rvp-ai__list {
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rvp-ai__results:not(:empty) {
+	margin-top: 12px;
+}
+
+.rvp-ai__item {
+	margin: 0 0 8px;
+	padding: 10px 12px;
+	border: 1px solid #e2e6ea;
+	border-radius: 8px;
+	background: #fbfcfd;
+}
+
+.rvp-ai__item:last-child {
+	margin-bottom: 0;
+}
+
+.rvp-ai__label {
+	display: block;
+	margin-bottom: 2px;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.rvp-ai__text {
+	margin: 0;
+	line-height: 1.5;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.rvp-ai__title {
+	font-weight: 600;
+}
+
+.rvp-ai__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+.rvp-ai__error {
+	margin: 10px 0 0;
+	color: #b32d2e;
+	font-size: 12px;
+}
+
+.rvp-ai__error.is-success {
+	color: #00703c;
+}
+
+.rvp-ai .button.is-busy {
+	opacity: 0.7;
+	cursor: progress;
+}
+
+/* Premium: caption box inside the RevivePress Social panel. */
+.rvp-ai--social {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #e0e0e0;
+}
+
+.rvp-ai__head {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-bottom: 8px;
+}
+
+.rvp-ai__caption-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.rvp-ai__caption textarea {
+	margin-top: 4px;
+	resize: vertical;
+}
+
+.rvp-ai__count {
+	color: #757575;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.rvp-ai__count.is-over {
+	color: #b32d2e;
+	font-weight: 600;
+}

@@ -16,24 +16,27 @@ use RevivePress\Base\BaseController;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Localizationclass.
+ * Localization class.
  */
 class Localization extends BaseController
 {
 	use Hooker;
 
 	/**
-	 * Register functions.
+	 * Register hooks.
 	 */
 	public function register() {
 		$this->action( 'after_setup_theme', 'load_textdomain', 1 );
 	}
 
 	/**
-     * Initialize plugin for localization.
-     *
-     * Note: the first-loaded translation file overrides any following ones if the same translation is present.
-     */
+	 * Load the plugin translations.
+	 *
+	 * Lookup order: wp-content/languages/plugins/, then the legacy
+	 * wp-content/languages/wp-auto-republish/ folder, then the plugin's own
+	 * languages/ folder. The first-loaded file wins for any string present
+	 * in more than one.
+	 */
 	public function load_textdomain() {
 		$locale = get_user_locale();
 		$locale = apply_filters( 'plugin_locale', $locale, 'wp-auto-republish' ); // phpcs:ignore

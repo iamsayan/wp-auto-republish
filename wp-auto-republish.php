@@ -4,7 +4,9 @@
  * Plugin Name: RevivePress
  * Plugin URI: https://wprevivepress.com?utm_source=landing&utm_medium=plugin
  * Description: RevivePress, the all-in-one tool for republishing & cloning old posts and pages which push old posts to your front page, the top of archive pages, and back into RSS feeds. Ideal for sites with a large repository of evergreen content.
- * Version: 1.5.8
+ * Version: 2.1.0
+ * Requires at least: 5.3
+ * Requires PHP: 7.4
  * Author: Sayan Datta
  * Author URI: https://www.sayandatta.co.in
  * License: GPLv3
@@ -30,8 +32,13 @@
  * @license  http://www.gnu.org/licenses/ GNU General Public License
  * @link     https://wordpress.org/plugins/wp-auto-republish/
  * 
- * 
- */
+  *
+ * /vendor/ must NOT be listed below: the free build loads /vendor/autoload.php
+ * (every class), the Freemius SDK and Action Scheduler from it. The social
+ * networks call their APIs through the WordPress HTTP API, so no third-party
+ * SDKs are bundled any more.
+ *
+  */
 
 // If this file is called directly, abort!!!
 defined( 'ABSPATH' ) || exit;
@@ -42,11 +49,7 @@ if ( function_exists( 'revivepress_fs' ) ) {
     return;
 }
 
-/**
- * Check if RevivePress class is already exists.
- *
- * @class Main class of the plugin.
- */
+// Guard against a second copy of the plugin being loaded.
 if ( ! class_exists( 'RevivePress' ) ) {
 
 	/**
@@ -61,21 +64,21 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		 *
 		 * @var string
 		 */
-		public $version = '1.5.8';
+		public $version = '2.1.0';
 
 		/**
 		 * Minimum version of WordPress required to run RevivePress.
 		 *
 		 * @var string
 		 */
-		private $wordpress_version = '5.2';
+		private $wordpress_version = '5.3';
 
 		/**
 		 * Minimum version of PHP required to run RevivePress.
 		 *
 		 * @var string
 		 */
-		private $php_version = '7.3';
+		private $php_version = '7.4';
 
 		/**
 		 * Hold install error messages.
@@ -100,7 +103,7 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		 * @return RevivePress
 		 */
 		public static function get() {
-			if ( is_null( self::$instance ) && ! ( self::$instance instanceof RevivePress ) ) {
+			if ( null === self::$instance ) {
 				self::$instance = new RevivePress();
 				self::$instance->setup();
 			}
@@ -109,7 +112,8 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		}
 
 		/**
-		 * Instantiate the plugin.
+		 * Boot the plugin: constants, requirement check, autoloader, Freemius
+		 * and services.
 		 */
 		private function setup() {
 			// Define plugin constants.
@@ -121,6 +125,9 @@ if ( ! class_exists( 'RevivePress' ) ) {
 
 			// Include required files.
 			$this->includes();
+
+			// Load the non-autoloaded options every request reads in one query.
+			RevivePress\Loader::prime_options();
 
 			// Load Freemius.
 			$this->freemius();
@@ -148,7 +155,7 @@ if ( ! class_exists( 'RevivePress' ) ) {
 			// Check PHP version.
 			if ( version_compare( phpversion(), $this->php_version, '<' ) ) {
 				/* translators: PHP Version */
-				$this->messages[] = sprintf( esc_html__( 'RevivePresss requires PHP version %s or above. Please update PHP to run this plugin.', 'wp-auto-republish' ), $this->php_version );
+				$this->messages[] = sprintf( esc_html__( 'RevivePress requires PHP version %s or above. Please update PHP to run this plugin.', 'wp-auto-republish' ), $this->php_version );
 			}
 
 			if ( empty( $this->messages ) ) {
@@ -233,14 +240,17 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		}
 
 		/**
-		 * Include the required files.
+		 * Load the Composer autoloader.
 		 */
 		private function includes() {
 			include __DIR__ . '/vendor/autoload.php';
 		}
 
 		/**
-		 * Instantiate services.
+		 * Register the lifecycle hooks and instantiate services.
+		 *
+		 * The lifecycle callbacks are closures so the Activate/Deactivate/
+		 * Uninstall classes are only autoloaded when those events fire.
 		 */
 		private function instantiate() {
 			// Activation hook.
@@ -252,8 +262,8 @@ if ( ! class_exists( 'RevivePress' ) ) {
 
 			// Deactivation hook.
 			register_deactivation_hook( REVIVEPRESS_FILE, 
-				function () {
-					RevivePress\Base\Deactivate::deactivate();
+				function ( $network_wide = false ) {
+					RevivePress\Base\Deactivate::deactivate( $network_wide );
 				} 
 			);
 
@@ -271,12 +281,12 @@ if ( ! class_exists( 'RevivePress' ) ) {
 	}
 }
 
-/**
- * Returns the main instance of RevivePress to prevent the need to use globals.
- *
- * @return RevivePress
- */
 if ( ! function_exists( 'revivepress' ) ) {
+	/**
+	 * Returns the main instance of RevivePress to prevent the need to use globals.
+	 *
+	 * @return RevivePress
+	 */
 	function revivepress() {
 		return RevivePress::get();
 	}

@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Uninstallation hook.
  *
@@ -8,50 +7,461 @@
  * @subpackage RevivePress\Base
  * @author     Sayan Datta <iamsayan@protonmail.com>
  */
+
 namespace RevivePress\Base;
+
+use RevivePress\Core\Rules\RuleStore;
+use RevivePress\Engine\Scheduler;
+
 
 /**
  * Uninstall class.
+ *
+ * Also the single source of truth for the plugin's options, transients and
+ * Action Scheduler hooks, which deactivation and the Tools > "Remove data"
+ * action reuse.
  */
-class Uninstall {
-    /**
-     * Run plugin uninstallation process.
-     */
-    public static function uninstall() {
-        $options = get_option( 'wpar_plugin_settings' );
-        if ( ! isset( $options['wpar_remove_plugin_data'] ) || ! ($options['wpar_remove_plugin_data'] == 1) ) {
-            return;
-        }
-        if ( ! is_multisite() ) {
-            self::remove_options();
-            return;
-        }
-        global $wpdb;
-        $blog_ids = $wpdb->get_col( "SELECT blog_id FROM {$wpdb->blogs} WHERE archived = '0' AND spam = '0' AND deleted = '0'" );
-        if ( ! empty( $blog_ids ) ) {
-            foreach ( $blog_ids as $blog_id ) {
-                switch_to_blog( $blog_id );
-                self::remove_options();
-                restore_current_blog();
-            }
-        }
-    }
+class Uninstall
+{
+	/**
+	 * Post types removed in 2.0. Their posts, metas and capabilities can
+	 * still be present on upgraded sites.
+	 */
+	const LEGACY_POST_TYPES = array( 'republish_rule', 'republish_log' );
 
-    /**
-     * Run plugin uninstallation process.
-     */
-    public static function remove_options() {
-        global $wpdb;
-        delete_option( 'wpar_plugin_settings' );
-        delete_option( 'wpar_republish_log_history' );
-        delete_option( 'wpar_dashboard_widget_options' );
-        delete_option( 'wpar_last_global_cron_run' );
-        delete_option( 'wpar_global_republish_post_ids' );
-        delete_option( 'wpar_social_credentials' );
-        // Delete post meta.
-        $where = $wpdb->prepare( 'WHERE meta_key LIKE %s OR meta_key LIKE %s', '%' . $wpdb->esc_like( 'wpar_' ) . '%', '%' . $wpdb->esc_like( 'rvp_' ) . '%' );
-        $wpdb->query( "DELETE FROM {$wpdb->postmeta} {$where}" );
-        // Clear any cached data that has been removed.
-        wp_cache_flush();
-    }
+	/**
+	 * Post meta key prefixes owned by the plugin. Each LIKE is anchored at
+	 * the start of the key, so the hidden (underscore) variants must be
+	 * listed in their own right.
+	 */
+	const POST_META_PREFIXES = array( 'wpar_', '_wpar_', 'rvp_', '_rvp_' );
+
+	/**
+	 * Prepared `meta_key LIKE … OR …` condition matching every plugin post meta.
+	 *
+	 * Shared by uninstall and the Tools "clear post metas" action so both
+	 * always remove the same keys.
+	 *
+	 * @return string SQL condition, without the WHERE keyword.
+	 */
+	public static function post_meta_condition() {
+		global $wpdb;
+
+		$likes = array_map(
+			function ( $prefix ) use ( $wpdb ) {
+				return $wpdb->esc_like( $prefix ) . '%';
+			},
+			self::POST_META_PREFIXES
+		);
+
+		return $wpdb->prepare( implode( ' OR ', array_fill( 0, count( $likes ), 'meta_key LIKE %s' ) ), $likes ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+	}
+
+	/**
+	 * Run plugin uninstallation process.
+	 */
+	public static function uninstall() {
+		if ( ! is_multisite() ) {
+			self::maybe_remove_options();
+			return;
+		}
+
+		// Every site, including archived/spammed/deleted-flagged ones: they
+		// still hold the plugin's tables and options.
+		self::for_each_site(
+			function () {
+				self::maybe_remove_options();
+			}
+		);
+	}
+
+	/**
+	 * Run a callback once per site of the network, switched to that site.
+	 *
+	 * Every site is visited, including archived/spammed/deleted-flagged ones.
+	 *
+	 * @since 2.0.1
+	 *
+	 * @param callable $callback Called with no arguments while switched to each site.
+	 */
+	public static function for_each_site( $callback ) {
+		foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $blog_id ) {
+			switch_to_blog( $blog_id );
+			call_user_func( $callback );
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Drop a database table if it exists.
+	 *
+	 * @param string $table Full (prefixed) table name.
+	 */
+	private static function drop_table( $table ) {
+		global $wpdb;
+
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . $table ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+	}
+
+	/**
+	 * Remove data only if the per-site uninstall opt-in is enabled.
+	 */
+	private static function maybe_remove_options() {
+		$options = get_option( 'wpar_plugin_settings' );
+		if ( ! isset( $options['wpar_remove_plugin_data'] ) || ! ( $options['wpar_remove_plugin_data'] == 1 ) ) {
+			return;
+		}
+
+		self::remove_options();
+	}
+
+	/**
+	 * List of every plugin option (single source of truth for lifecycle operations).
+	 *
+	 * @return array
+	 */
+	public static function get_options() {
+		$options = array(
+			'wpar_plugin_settings',
+			'wpar_republish_log_history',
+			'wpar_dashboard_widget_options',
+			'wpar_last_global_cron_run',
+			'wpar_global_republish_post_ids',
+			'wpar_social_credentials',
+			'wpar_next_scheduled_timestamp',
+			'wpar_next_eligible_date',
+			'wpar_plugin_dismiss_rating_notice',
+			'wpar_plugin_no_thanks_rating_notice',
+			'wpar_plugin_installed_time',
+			'wpar_plugin_dismissed_time',
+			'revivepress_hide_permalink_notice',
+			'rvp_social_accounts',
+			'rvp_social_health',
+			'wpar_facebook_accounts_db',
+			'wpar_twitter_accounts_db',
+			'wpar_linkedin_accounts_db',
+			'wpar_pinterest_accounts_db',
+			'wpar_tumblr_accounts_db',
+			// AI layer settings.
+			'revivepress_ai',
+			// Insights (Results screen) settings.
+			'rvp_insights',
+			// Search & SEO: Google client + tokens, IndexNow key, sync run
+			// state and the pending IndexNow queue.
+			'rvp_seo',
+			'rvp_seo_sync_state',
+			'rvp_seo_indexnow_queue',
+			// Social re-share queue run state.
+			'rvp_social_queue',
+		);
+
+		return array_merge( $options, self::get_engine_options() );
+	}
+
+	/**
+	 * Engine bookkeeping options: versions, migration and schema markers,
+	 * cursors and locks. Part of get_options(), so uninstall removes them.
+	 *
+	 * They are not settings, so the Tools > "Remove data" reset keeps them:
+	 * the rules/schedules tables survive a reset, and wiping these would
+	 * re-run the 2.0 migration and the Global -> Rule seed.
+	 *
+	 * @since 2.0.1
+	 *
+	 * @return array
+	 */
+	public static function get_engine_options() {
+		return array(
+			'revivepress_version',
+			'revivepress_db_version',
+			'revivepress_install_date',
+			'revivepress_state',
+			'revivepress_cycle_lock',
+			'rvp_social_queue_lock', // Engine\Lock row of the social re-share queue.
+			'rvp_unify_lock',
+			'rvp_log_migrated',
+			'rvp_log_hooks_retired',
+			'rvp_logs_schema',
+			'rvp_log_shares_normalized',
+			'rvp_log_queue_normalized',
+			'rvp_schedules_state',
+			'rvp3_cursor',
+			'rvp_schedules_schema',
+			'rvp_rules_schema',
+			'rvp_reconcile_cursor',
+			'rvp_unified_rule_id',
+			'wpar_caps_version',
+			// Schema marker of the MCP OAuth table.
+			'rvp_oauth_schema',
+			// Schema marker of the Insights view counter table.
+			'rvp_stats_schema',
+			// Schema marker of the Search Console data table.
+			'rvp_seo_schema',
+			// Content calendar: original slots of runs moved earlier.
+			// (Link opportunity metas `_rvp_link_*` go with the `_rvp_`
+			// post meta prefix.)
+			'rvp_calendar_moves',
+		);
+	}
+
+	/**
+	 * List of Action Scheduler hooks registered by the plugin.
+	 *
+	 * @return array
+	 */
+	public static function get_action_hooks() {
+		return array(
+			Scheduler::HOOK_TICK,
+			Scheduler::HOOK_RUN,
+			Scheduler::HOOK_RULE,
+			Scheduler::HOOK_MIGRATE,
+			'revivepress/process_email_notify',
+			'revivepress/deschedule_posts_task',
+			'revivepress/regenerate_schedule',
+			'revivepress/social/share',
+			'revivepress/social/maintenance',
+			'revivepress/social/retry_mastodon',
+			'revivepress/social/retry_bluesky',
+			'revivepress/social/retry_telegram',
+			'revivepress/social/retry_discord',
+			'revivepress/process_facebook_share',
+			'revivepress/process_twitter_share',
+			'revivepress/process_pinterest_share',
+			'revivepress/process_tumblr_share',
+			'revivepress/social/threads_publish',
+			'revivepress/social/instagram_publish',
+			'wpar/global_republish_flat_posts',
+			'wpar/global_republish_flat_posts_completed',
+			'wpar/global_republish_single_post',
+			'wpar/process_flat_batches',
+			'wpar/process_republish_post',
+			'wpar/process_email_notify',
+			'wpar/remove_log_history_task',
+			'wpar/deschedule_posts_task',
+			'wpar/regenerate_schedule',
+			'wpar/regenerate_rule_schedule',
+			'wpar/republish_rule_flat_posts',
+			'wpar/republish_rule_flat_posts_completed',
+			'wpar/process_rule_flat_batches',
+			'wpar/run_single_republish',
+			'wpar/run_republish_rule_event',
+			'wpar/process_facebook_share',
+			'wpar/process_twitter_share',
+			'wpar/process_linkedin_share',
+			'wpar/process_pinterest_share',
+			'wpar/process_tumblr_share',
+			'revivepress/logs/cleanup',
+			'revivepress/logs/migrate_chunk',
+			'revivepress/insights/cleanup',
+			'revivepress/insights/weekly_report',
+			'revivepress/seo/sync',
+			'revivepress/seo/sync_continue',
+			'revivepress/seo/indexnow',
+			'revivepress/social/queue',
+			'revivepress/social/card',
+		);
+	}
+
+	/**
+	 * List of state transients set by the plugin.
+	 *
+	 * @return array
+	 */
+	public static function get_transients() {
+		return array(
+			'rvp_instant_republish_done',
+			'rvp_social_account_added',
+			'rvp_performing_updates',
+			'rvp_migrating',
+			'rvp3_migrating',
+			'rvp_unify_lock',
+			'wpar_in_progress',
+			// Renamed to carry the plugin prefix; the old name is kept here so
+			// an upgrade-then-uninstall still clears it.
+			'tumblr_temp_auth_token',
+			'wpar_tumblr_temp_auth_token',
+			'rvp_oauth_pending_facebook',
+			'rvp_oauth_pending_twitter',
+			'rvp_oauth_pending_pinterest',
+			'rvp_oauth_pending_tumblr',
+			'rvp_oauth_pending_linkedin',
+			'rvp_oauth_pending_threads',
+			'rvp_oauth_pending_instagram',
+			'rvp_social_queue_lock',
+		);
+	}
+
+	/**
+	 * Delete all state transients set by the plugin (only plugin-owned transients are touched).
+	 */
+	public static function remove_transients() {
+		global $wpdb;
+
+		foreach ( self::get_transients() as $transient ) {
+			delete_transient( $transient );
+		}
+
+		// Daily counter transients are date-keyed; remove them (and their timeouts) from the options table with a prefix-anchored match.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+				$wpdb->esc_like( '_transient_wpar_daily_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_wpar_daily_' ) . '%'
+			)
+		);
+
+		// AI layer: MCP rate-limit counters and markers (`rvp_mcp_*`), and
+		// AI budgets, Assistant chats/pending actions and the provider
+		// capability cache (`rvp_ai_*`).
+		// Insights: aggregate cache, its generation counter and the beacon
+		// rate-limit counters (`rvp_insights_*`).
+		// Search & SEO: OAuth pending marker, URL-miss cache, IndexNow retry
+		// counter (`rvp_seo_*`).
+		foreach ( array( 'rvp_mcp_', 'rvp_ai_', 'rvp_insights_', 'rvp_seo_' ) as $prefix ) {
+			$wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+					$wpdb->esc_like( '_transient_' . $prefix ) . '%',
+					$wpdb->esc_like( '_transient_timeout_' . $prefix ) . '%'
+				)
+			);
+		}
+
+		// Past Assistant chats: one option per user (`rvp_ai_chats_{user}`).
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+				$wpdb->esc_like( 'rvp_ai_chats_' ) . '%'
+			)
+		);
+	}
+
+	/**
+	 * Remove all plugin data for the current site: options, transients, post
+	 * and user metas, legacy posts, the plugin's tables and legacy caps.
+	 */
+	public static function remove_options() {
+		global $wpdb;
+
+		foreach ( self::get_options() as $option ) {
+			delete_option( $option );
+		}
+
+		// Delete state transients set by the plugin (includes the Tumblr temp OAuth token).
+		self::remove_transients();
+
+		// Delete post meta (prefix anchored, so other plugins' metas stay untouched).
+		$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE " . self::post_meta_condition() ); // phpcs:ignore
+
+		// Delete per-user state (the social health notice dismissal).
+		$user_where = $wpdb->prepare(
+			'WHERE meta_key LIKE %s OR meta_key LIKE %s',
+			$wpdb->esc_like( 'rvp_' ) . '%',
+			$wpdb->esc_like( 'wpar_' ) . '%'
+		);
+		$wpdb->query( "DELETE FROM {$wpdb->usermeta} {$user_where}" ); // phpcs:ignore
+
+		// Delete the legacy post types. Not licence-gated: a free build (or a
+		// premium one whose licence lapsed) inherits these rows from 1.x / Pro
+		// and must still clean them up.
+		foreach ( self::LEGACY_POST_TYPES as $post_type ) {
+			$post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s", $post_type ) );
+			if ( empty( $post_ids ) ) {
+				continue;
+			}
+
+			$post_ids_placeholders = implode( ', ', array_fill( 0, count( $post_ids ), '%d' ) );
+
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE post_id IN ( $post_ids_placeholders )", $post_ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->term_relationships} WHERE object_id IN ( $post_ids_placeholders )", $post_ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE ID IN ( $post_ids_placeholders )", $post_ids ) );
+			// phpcs:enable
+		}
+
+		// Drop the dedicated log table. Named literally rather than via
+		// LogStore::table(): that class is premium-only, and a premium -> free
+		// downgrade leaves the table behind for the free build to clean up.
+		self::drop_table( $wpdb->prefix . 'rvp_logs' );
+
+		// Drop the durable schedule + rules tables.
+		self::drop_table( \RevivePress\Engine\ScheduleStore::table() );
+		self::drop_table( RuleStore::table() );
+
+		// Drop the MCP OAuth table (clients, hashed codes and tokens). Named
+		// literally so uninstall does not depend on the AI layer loading.
+		self::drop_table( $wpdb->prefix . 'revivepress_oauth' );
+
+		// Drop the Insights daily view counter table (premium-only class, so
+		// named literally like the log table).
+		self::drop_table( $wpdb->prefix . 'rvp_stats' );
+
+		// Drop the Search Console data table (premium-only class, so named
+		// literally like the log table).
+		self::drop_table( $wpdb->prefix . 'rvp_search' );
+
+		// Remove the generated social image cards (uploads/revivepress-cards).
+		// Inlined: the card class is premium-only.
+		self::remove_social_cards();
+
+		// Remove the capabilities of the post types removed in 2.0.
+		self::remove_legacy_caps();
+
+		// Clear any cached data that has been removed.
+		wp_cache_flush();
+	}
+
+	/**
+	 * Delete the social image card folder and its files.
+	 */
+	private static function remove_social_cards() {
+		$uploads = wp_get_upload_dir();
+		if ( empty( $uploads['basedir'] ) ) {
+			return;
+		}
+
+		$dir = untrailingslashit( (string) $uploads['basedir'] ) . '/revivepress-cards';
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		foreach ( (array) glob( $dir . '/*' ) as $file ) {
+			if ( is_string( $file ) && is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+		}
+
+		@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+	}
+
+	/**
+	 * Remove the capabilities of the post types removed in 2.0.
+	 *
+	 * Uninstall ships in the free build, so the cap map is inlined rather than
+	 * referencing the premium Capabilities/Extras classes.
+	 */
+	private static function remove_legacy_caps() {
+		$caps = array();
+
+		foreach ( self::LEGACY_POST_TYPES as $singular ) {
+			$plural = $singular . 's';
+			$caps   = array_merge( $caps, array(
+				"edit_$singular", "read_$singular", "delete_$singular",
+				"edit_$plural", "edit_others_$plural", "publish_$plural",
+				"read_private_$plural", "delete_$plural", "delete_private_$plural",
+				"delete_published_$plural", "delete_others_$plural",
+				"edit_private_$plural", "edit_published_$plural",
+			) );
+		}
+
+		foreach ( wp_roles()->roles as $role_name => $role_info ) {
+			$role = get_role( $role_name );
+			if ( ! $role ) {
+				continue;
+			}
+			foreach ( $caps as $cap ) {
+				$role->remove_cap( $cap );
+			}
+		}
+	}
 }

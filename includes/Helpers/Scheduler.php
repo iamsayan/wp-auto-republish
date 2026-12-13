@@ -13,135 +13,100 @@ namespace RevivePress\Helpers;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Action Scheduler Class
+ * Thin Action Scheduler wrappers for the plugin's background tasks.
+ *
+ * Defaults to the legacy `wp-auto-republish` group; the durable engine uses
+ * Engine\Scheduler instead.
  */
 trait Scheduler
 {
-	
-	/**
-	 * Create the async action event.
-	 *
-	 * @param string  $hook      Action Hook.
-	 * @param array   $args      Parameters.
-	 * @param integer $priority  Load Order Priority.
-	 * @param boolean $unique    Whether the action should be unique.
-	 * @param string  $group     Group Name.
-	 *
-	 * @return int
-	 */
-	protected function schedule_async_action( string $hook, array $args = array(), int $priority = 5, bool $unique = false, string $group = 'wp-auto-republish' ): int {
-		return \as_enqueue_async_action( $hook, $args, $group, $unique, $priority ); // @phpstan-ignore-line
-	}
 
 	/**
-	 * Create the recurring action event.
+	 * Schedule a one-off action.
 	 *
-	 * @param integer $timestamp            Timestamp.
-	 * @param integer $interval_in_seconds  Interval in Seconds.
-	 * @param string  $hook                 Action Hook.
-	 * @param array   $args                 Parameters.
-	 * @param integer $priority             Load Order Priority.
-	 * @param boolean $unique               Whether the action should be unique.
-	 * @param string  $group                Group Name.
+	 * @param int    $timestamp UTC epoch to run at.
+	 * @param string $hook      Hook.
+	 * @param array  $args      Parameters.
+	 * @param int    $priority  Load order priority.
+	 * @param bool   $unique    Whether the action should be unique.
+	 * @param string $group     Group name.
 	 *
-	 * @return int
-	 */
-	protected function schedule_recurring_action( int $timestamp, int $interval_in_seconds, string $hook, array $args = array(), int $priority = 5, bool $unique = false, string $group = 'wp-auto-republish' ): int {
-		return \as_schedule_recurring_action( $timestamp, $interval_in_seconds, $hook, $args, $group, $unique, $priority ); // @phpstan-ignore-line
-	}
-
-	/**
-	 * Create the single action event.
-	 *
-	 * @param  integer $timestamp  Timestamp.
-	 * @param  string  $hook       Hook.
-	 * @param  array   $args       Parameters.
-	 * @param  integer $priority   Load Order Priority.
-	 * @param  boolean $unique     Whether the action should be unique.
-	 * @param  string  $group      Group Name.
-	 * @return string
+	 * @return int Action ID (0 when it could not be scheduled).
 	 */
 	protected function schedule_single_action( $timestamp, $hook, $args = array(), $priority = 5, $unique = false, $group = 'wp-auto-republish' ) {
-		$action_id = \as_schedule_single_action( $timestamp, $hook, $args, $group, $unique, $priority ); // @phpstan-ignore-line
-
-		return $action_id;
+		return \as_schedule_single_action( $timestamp, $hook, $args, $group, $unique, $priority ); // @phpstan-ignore-line
 	}
 
 	/**
-	 * Unscheduled all action events.
+	 * Cancel every pending action for a hook (and args).
 	 *
 	 * @param string $hook  Hook.
 	 * @param array  $args  Parameters.
-	 * @param string $group Group Name.
+	 * @param string $group Group name.
+	 *
+	 * @return void
 	 */
 	protected function unschedule_all_actions( string $hook, array $args = array(), string $group = 'wp-auto-republish' ) {
 		\as_unschedule_all_actions( $hook, $args, $group ); // @phpstan-ignore-line
 	}
 
 	/**
-	 * Unschedule last action event.
+	 * Create a repeating action.
 	 *
-	 * @param string $hook       Hook.
-	 * @param array  $args       Parameters.
-	 * @param string $group      Group Name.
+	 * @param int    $timestamp First run (UTC epoch).
+	 * @param int    $interval  Seconds between runs.
+	 * @param string $hook      Hook.
+	 * @param array  $args      Parameters.
+	 * @param int    $priority  Load order priority.
+	 * @param string $group     Group name.
+	 *
+	 * @return int Action ID (0 when it could not be scheduled).
 	 */
-	protected function unschedule_last_action( string $hook, array $args = array(), string $group = 'wp-auto-republish' ) {
-		\as_unschedule_action( $hook, $args, $group ); // @phpstan-ignore-line
+	protected function schedule_recurring_action( $timestamp, $interval, $hook, $args = array(), $priority = 10, $group = 'wp-auto-republish' ) {
+		return \as_schedule_recurring_action( $timestamp, $interval, $hook, $args, $group, false, $priority ); // @phpstan-ignore-line
 	}
 
 	/**
-	 * Net next scheduled action.
+	 * Whether a pending or running action already exists for this hook.
 	 *
-	 * @param string $hook   Action Hook.
-	 * @param array  $args   Parameters.
-	 * @param string $group  Group Name.
+	 * @param string     $hook  Hook.
+	 * @param array|null $args  Parameters, or null for any.
+	 * @param string     $group Group name.
 	 *
-	 * @return bool|int
+	 * @return bool False as well when Action Scheduler is not loaded.
 	 */
-	protected function get_next_action( string $hook, array $args = array(), string $group = 'wp-auto-republish' ) {
-		return \as_next_scheduled_action( $hook, $args, $group ); // @phpstan-ignore-line
-	}
-
-	/**
-	 * Check if next action is existing.
-	 *
-	 * @param string $hook   Action Hook.
-	 * @param array  $args   Parameters.
-	 * @param string $group  Group Name.
-	 *
-	 * @return bool
-	 */
-	protected function has_next_action( string $hook, array $args = array(), string $group = 'wp-auto-republish' ): bool {
-		if ( ! function_exists( 'as_has_scheduled_action' ) ) {
-			return \boolval( $this->get_next_action( $hook, $args, $group ) );  // @phpstan-ignore-line
+	protected function has_scheduled_action( string $hook, $args = null, string $group = 'wp-auto-republish' ) {
+		if ( ! \function_exists( 'as_has_scheduled_action' ) ) {
+			return false;
 		}
-		return \as_has_scheduled_action( $hook, $args, $group ); // @phpstan-ignore-line
+
+		return (bool) \as_has_scheduled_action( $hook, $args, $group ); // @phpstan-ignore-line
 	}
 
 	/**
-	 * Create batch tasks with a specific interval.
+	 * Split IDs into chunks and schedule one action per chunk, spaced
+	 * $interval seconds apart (the first runs $interval seconds from now).
 	 *
 	 * @since 1.3.2
 	 *
-	 * @param array    $post_ids       Post IDs.
-	 * @param string   $name           Action Name.
-	 * @param integer  $chunk_size     Size of the Chunk.
-	 * @param integer  $interval       Interval between two batch tasks.
-	 * @param array    $args           Args to merge.
+	 * @param array  $post_ids   Post IDs.
+	 * @param string $name       Hook name.
+	 * @param int    $chunk_size IDs per action.
+	 * @param int    $interval   Seconds between two batch actions.
+	 * @param array  $args       Extra args appended after the chunk.
 	 *
 	 * @return void
 	 */
 	protected function schedule_batch_actions( array $post_ids, string $name, int $chunk_size = 50, int $interval = 10, array $args = array() ) {
-		$interval = $interval * 2;
-		$counter  = 0;
+		if ( empty( $post_ids ) ) {
+			return;
+		}
 
-		if ( ! empty( $post_ids ) ) {
-			$chunks = \array_chunk( $post_ids, $chunk_size );
+		$counter = 0;
 
-			foreach ( $chunks as $chunk ) {
-				++$counter;
-				$this->schedule_single_action( time() + ( $interval * ( $counter / 2 ) ), $name, array_merge( array( $chunk ), $args ) );
-			}
+		foreach ( \array_chunk( $post_ids, $chunk_size ) as $chunk ) {
+			++$counter;
+			$this->schedule_single_action( time() + ( $interval * $counter ), $name, array_merge( array( $chunk ), $args ) );
 		}
 	}
 }

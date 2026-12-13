@@ -4,147 +4,137 @@
  *
  * @since      1.1.0
  * @package    RevivePress
- * @subpackage RevivePress\Core\Premium
+ * @subpackage RevivePress\Core
  * @author     Sayan Datta <iamsayan@protonmail.com>
  */
 
 namespace RevivePress\Core;
 
 use RevivePress\Helpers\Hooker;
-use RevivePress\Helpers\SettingsData;
+use RevivePress\Helpers\HelperFunctions;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Permalink Rewrite class.
+ *
+ * Adds %rvp_year%, %rvp_monthnum%, ... permalink tags. Unlike the core date
+ * tags they resolve to the ORIGINAL publish date, so republishing a post
+ * does not change its URL.
  */
 class RewritePermalinks
 {
 	use Hooker;
-    use SettingsData;
+	use HelperFunctions;
 
 	/**
-	 * Register functions.
+	 * The plugin's date tags, keyed by the core tag name they replace.
+	 *
+	 * Each entry: rewrite regex, date() format used to build the link, and
+	 * date() format (without leading zeros) used to validate the request.
+	 */
+	const DATE_TAGS = array(
+		'year'     => array( '([0-9]{4})', 'Y', 'Y' ),
+		'monthnum' => array( '([0-9]{1,2})', 'm', 'n' ),
+		'day'      => array( '([0-9]{1,2})', 'd', 'j' ),
+		'hour'     => array( '([0-9]{1,2})', 'H', 'G' ),
+		'minute'   => array( '([0-9]{1,2})', 'i', 'i' ),
+		'second'   => array( '([0-9]{1,2})', 's', 's' ),
+	);
+
+	/**
+	 * Register hooks.
 	 */
 	public function register() {
-		$this->action( 'init','rewrite_tag' );
-        $this->action( 'template_redirect', 'check_rewrite' );
-        $this->filter( 'post_link', 'filter_post_link', 10, 2 );
-        $this->filter( 'post_type_link', 'filter_post_link', 10, 2 );
-        $this->filter( 'available_permalink_structure_tags', 'available_tags' );
+		$this->action( 'init', 'rewrite_tag' );
+		$this->action( 'template_redirect', 'check_rewrite' );
+		$this->filter( 'post_link', 'filter_post_link', 10, 2 );
+		$this->filter( 'post_type_link', 'filter_post_link', 10, 2 );
+		$this->filter( 'available_permalink_structure_tags', 'available_tags' );
 		$this->action( 'admin_notices', 'permalink_notice' );
 		$this->action( 'admin_init', 'fix_action' );
 	}
 
 	/**
-	 * Register rewrite tags.
+	 * Register the %rvp_*% rewrite tags.
 	 */
 	public function rewrite_tag() {
-		add_rewrite_tag( '%rvp_year%', '([0-9]{4})' );
-		add_rewrite_tag( '%rvp_monthnum%', '([0-9]{1,2})' );
-		add_rewrite_tag( '%rvp_day%', '([0-9]{1,2})' );
-		add_rewrite_tag( '%rvp_hour%', '([0-9]{1,2})' );
-		add_rewrite_tag( '%rvp_minute%', '([0-9]{1,2})' );
-		add_rewrite_tag( '%rvp_second%', '([0-9]{1,2})' );
+		foreach ( self::DATE_TAGS as $tag => $spec ) {
+			add_rewrite_tag( '%rvp_' . $tag . '%', $spec[0] );
+		}
 	}
 
 	/**
-	 * Check and throw 404 error if the actual date doesn't match.
-	 * 
+	 * Send a 404 when the date parts in the requested URL do not match the
+	 * post's original publish date (otherwise any date would resolve).
+	 *
 	 * @since 1.4.5
 	 */
 	public function check_rewrite() {
-		if ( is_single() ) {
-			$permalink_structure = get_option( 'permalink_structure' );
-			// bail if tag is not present in the url
-			if ( false === strpos( $permalink_structure, '%rvp_' ) ) {
-				return;
-			}
+		// Attachment pages under a post URL carry the parent's date vars but
+		// their own (upload) date, so they must not be compared.
+		if ( ! is_single() || is_attachment() ) {
+			return;
+		}
 
-			$original_date = $this->get_meta( get_the_ID(), '_wpar_original_pub_date' );
-			if ( ! $original_date ) {
-				$original_date = get_the_date( 'Y-m-d H:i:s', get_the_ID() );
-			}
+		if ( false === strpos( get_option( 'permalink_structure' ), '%rvp_' ) ) {
+			return;
+		}
 
-			// This is not an API call because the permalink is based on the stored post_date value,
-        	// which should be parsed as local time regardless of the default PHP timezone.
-			$date = explode( ' ', str_replace( array( '-', ':' ), ' ', $original_date ) );
+		$post_id = get_the_ID();
 
-			$throw_404 = false;
-			$rewritecode = array(
-				'rvp_year',
-				'rvp_monthnum',
-				'rvp_day',
-				'rvp_hour',
-				'rvp_minute',
-				'rvp_second',
-			);
+		// A malformed meta value would make parse_datetime() throw and 500 the page.
+		$original_date = $this->get_valid_original_pub_date( $post_id );
+		if ( '' === $original_date ) {
+			$original_date = get_the_date( 'Y-m-d H:i:s', $post_id );
+		}
 
-			foreach ( $rewritecode as $key => $slug ) {
-				$datetime = get_query_var( $slug );
-				if ( ! empty( $datetime ) && ( intval( $datetime ) !== intval( $date[ $key ] ) ) ) {
-					$throw_404 = true;
-					break;
-				}
-			}
+		$datetime = $this->parse_datetime( $original_date, 'Y-m-d H:i:s' );
 
-			if ( $throw_404 ) {
+		foreach ( self::DATE_TAGS as $tag => $spec ) {
+			$query_val = get_query_var( 'rvp_' . $tag );
+			if ( $query_val !== '' && intval( $query_val ) !== intval( $datetime->format( $spec[2] ) ) ) {
 				global $wp_query;
 				$wp_query->set_404();
 				status_header( 404 );
-				get_template_part( 404 );
-				exit();
+				return; // Let WP load the 404 template.
 			}
 		}
 	}
 
 	/**
-	 * Filter post permalinks.
+	 * Replace the %rvp_*% tags in a post permalink with the original publish date.
 	 *
-	 * @param string $permalink   Original post permalink.
-	 * @param object $post        WordPress Post object.
+	 * @param string   $permalink Original post permalink.
+	 * @param \WP_Post $post      Post object.
 	 *
-	 * @return string             Filtered permalink
+	 * @return string Filtered permalink.
 	 */
 	public function filter_post_link( $permalink, $post ) {
-		// bail if tag is not present in the url
+		// Cheap bail-out: runs for every link printed on every page.
 		if ( false === strpos( $permalink, '%rvp_' ) ) {
 			return $permalink;
 		}
 
-		$original_date = $this->get_meta( $post->ID, '_wpar_original_pub_date' );
-		if ( ! $original_date ) {
-		    $original_date = $post->post_date;
+		// A malformed meta value would make parse_datetime() throw and break every link to the post.
+		$original_date = $this->get_valid_original_pub_date( $post->ID );
+		if ( '' === $original_date ) {
+			$original_date = $post->post_date;
 		}
 
-		// This is not an API call because the permalink is based on the stored post_date value,
-        // which should be parsed as local time regardless of the default PHP timezone.
-		$date = explode( ' ', str_replace( array( '-', ':' ), ' ', $original_date ) );
+		$datetime = $this->parse_datetime( $original_date, 'Y-m-d H:i:s' );
 
-		$rewritecode = array(
-			'%rvp_year%',
-			'%rvp_monthnum%',
-			'%rvp_day%',
-			'%rvp_hour%',
-			'%rvp_minute%',
-			'%rvp_second%',
-		);
+		$replace = array();
+		foreach ( self::DATE_TAGS as $tag => $spec ) {
+			$replace[ '%rvp_' . $tag . '%' ] = $datetime->format( $spec[1] );
+		}
 
-		$rewritereplace = array(
-			$date[0],
-            $date[1],
-            $date[2],
-            $date[3],
-            $date[4],
-            $date[5],
-		);
-
-		return str_replace( $rewritecode, $rewritereplace, $permalink );
+		return str_replace( array_keys( $replace ), array_values( $replace ), $permalink );
 	}
 
 	/**
-	 * Filter post permalink available tags lists.
-	 * 
+	 * Describe the %rvp_*% tags on Settings > Permalinks.
+	 *
 	 * @since 1.3.3
 	 * @param array $tags   Existing tags.
 	 *
@@ -172,11 +162,15 @@ class RewritePermalinks
 	}
 
 	/**
-	 * Show permalink notices.
+	 * Suggest the %rvp_*% tags to administrators whose permalink structure
+	 * uses the core date tags (which change on every republish).
 	 */
 	public function permalink_notice() {
-		$show_notice = get_option( 'revivepress_hide_permalink_notice' );
-		if ( $show_notice ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		if ( get_option( 'revivepress_hide_permalink_notice' ) ) {
 			return;
 		}
 
@@ -203,7 +197,7 @@ class RewritePermalinks
 	}
 
 	/**
-	 * Fix permalink action.
+	 * Handle the notice's "Fix" and "Dismiss" links.
 	 */
 	public function fix_action() {
 		if ( ! isset( $_REQUEST['rvp_sync_permalink'] ) ) {
@@ -211,12 +205,18 @@ class RewritePermalinks
 		}
 
 		check_admin_referer( 'rvp_sync_permalink' );
-			
-		if ( 'hide' === $_REQUEST['rvp_sync_permalink'] ) {
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			\wp_die( \esc_html__( 'You are not allowed to perform this action.', 'wp-auto-republish' ) );
+		}
+
+		$action = \sanitize_key( \wp_unslash( $_REQUEST['rvp_sync_permalink'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( 'hide' === $action ) {
 			update_option( 'revivepress_hide_permalink_notice', true, false );
 		}
 
-		if ( 'yes' === $_REQUEST['rvp_sync_permalink'] ) {
+		if ( 'yes' === $action ) {
 			$this->fix_permalink();
 		}
 	
@@ -225,16 +225,15 @@ class RewritePermalinks
 	}
 
 	/**
-	 * Fix permalinks.
+	 * Swap the core date tags in the permalink structure for the %rvp_*% ones.
 	 */
 	private function fix_permalink() {
-		$permalink_structure = get_option( 'permalink_structure' );
+		$replace = array();
+		foreach ( array_keys( self::DATE_TAGS ) as $tag ) {
+			$replace[ '%' . $tag . '%' ] = '%rvp_' . $tag . '%';
+		}
 
-		$search = array( '%year%', '%monthnum%', '%day%', '%hour%', '%minute%', '%second%' );
-		$replace = array( '%rvp_year%', '%rvp_monthnum%', '%rvp_day%', '%rvp_hour%', '%rvp_minute%', '%rvp_second%' );
-		$permalink_structure = str_replace( $search, $replace, $permalink_structure );
-
-		update_option( 'permalink_structure', $permalink_structure );
+		update_option( 'permalink_structure', str_replace( array_keys( $replace ), array_values( $replace ), get_option( 'permalink_structure' ) ) );
 		flush_rewrite_rules();
 	}
 }

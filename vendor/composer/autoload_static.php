@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf
+class ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
@@ -13,14 +13,14 @@ class ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf
     );
 
     public static $prefixLengthsPsr4 = array (
-        'R' => 
+        'R' =>
         array (
             'RevivePress\\' => 12,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'RevivePress\\' => 
+        'RevivePress\\' =>
         array (
             0 => __DIR__ . '/../..' . '/includes',
         ),
@@ -28,7 +28,56 @@ class ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
-        'RevivePress\\Api\\Callbacks\\AdminCallbacks' => __DIR__ . '/../..' . '/includes/Api/Callbacks/AdminCallbacks.php',
+        'RevivePress\\AI\\Abilities\\Ability' => __DIR__ . '/../..' . '/includes/AI/Abilities/Ability.php',
+        'RevivePress\\AI\\Abilities\\CancelPostRepublish' => __DIR__ . '/../..' . '/includes/AI/Abilities/CancelPostRepublish.php',
+        'RevivePress\\AI\\Abilities\\CreateRule' => __DIR__ . '/../..' . '/includes/AI/Abilities/CreateRule.php',
+        'RevivePress\\AI\\Abilities\\DeleteRule' => __DIR__ . '/../..' . '/includes/AI/Abilities/DeleteRule.php',
+        'RevivePress\\AI\\Abilities\\Diagnostics' => __DIR__ . '/../..' . '/includes/AI/Abilities/Diagnostics.php',
+        'RevivePress\\AI\\Abilities\\FindStalePosts' => __DIR__ . '/../..' . '/includes/AI/Abilities/FindStalePosts.php',
+        'RevivePress\\AI\\Abilities\\GetPostRepublishInfo' => __DIR__ . '/../..' . '/includes/AI/Abilities/GetPostRepublishInfo.php',
+        'RevivePress\\AI\\Abilities\\GetRule' => __DIR__ . '/../..' . '/includes/AI/Abilities/GetRule.php',
+        'RevivePress\\AI\\Abilities\\Helpers' => __DIR__ . '/../..' . '/includes/AI/Abilities/Helpers.php',
+        'RevivePress\\AI\\Abilities\\ListRecentRepublishes' => __DIR__ . '/../..' . '/includes/AI/Abilities/ListRecentRepublishes.php',
+        'RevivePress\\AI\\Abilities\\ListRules' => __DIR__ . '/../..' . '/includes/AI/Abilities/ListRules.php',
+        'RevivePress\\AI\\Abilities\\ListSocialAccounts' => __DIR__ . '/../..' . '/includes/AI/Abilities/ListSocialAccounts.php',
+        'RevivePress\\AI\\Abilities\\ListUpcomingRepublishes' => __DIR__ . '/../..' . '/includes/AI/Abilities/ListUpcomingRepublishes.php',
+        'RevivePress\\AI\\Abilities\\PreviewRuleSchedule' => __DIR__ . '/../..' . '/includes/AI/Abilities/PreviewRuleSchedule.php',
+        'RevivePress\\AI\\Abilities\\Registry' => __DIR__ . '/../..' . '/includes/AI/Abilities/Registry.php',
+        'RevivePress\\AI\\Abilities\\RepublishPostNow' => __DIR__ . '/../..' . '/includes/AI/Abilities/RepublishPostNow.php',
+        'RevivePress\\AI\\Abilities\\RunRuleNow' => __DIR__ . '/../..' . '/includes/AI/Abilities/RunRuleNow.php',
+        'RevivePress\\AI\\Abilities\\SchedulePostRepublish' => __DIR__ . '/../..' . '/includes/AI/Abilities/SchedulePostRepublish.php',
+        'RevivePress\\AI\\Abilities\\SetRuleEnabled' => __DIR__ . '/../..' . '/includes/AI/Abilities/SetRuleEnabled.php',
+        'RevivePress\\AI\\Abilities\\SiteOverview' => __DIR__ . '/../..' . '/includes/AI/Abilities/SiteOverview.php',
+        'RevivePress\\AI\\Abilities\\SuggestSocialCaptions' => __DIR__ . '/../..' . '/includes/AI/Abilities/SuggestSocialCaptions.php',
+        'RevivePress\\AI\\Abilities\\SuggestTitles' => __DIR__ . '/../..' . '/includes/AI/Abilities/SuggestTitles.php',
+        'RevivePress\\AI\\Abilities\\SuggestUpdateNote' => __DIR__ . '/../..' . '/includes/AI/Abilities/SuggestUpdateNote.php',
+        'RevivePress\\AI\\Abilities\\UpdateRule' => __DIR__ . '/../..' . '/includes/AI/Abilities/UpdateRule.php',
+        'RevivePress\\AI\\Admin\\Editor' => __DIR__ . '/../..' . '/includes/AI/Admin/Editor.php',
+        'RevivePress\\AI\\Admin\\EditorBox' => __DIR__ . '/../..' . '/includes/AI/Admin/EditorBox.php',
+        'RevivePress\\AI\\Admin\\Page' => __DIR__ . '/../..' . '/includes/AI/Admin/Page.php',
+        'RevivePress\\AI\\Admin\\SettingsRest' => __DIR__ . '/../..' . '/includes/AI/Admin/SettingsRest.php',
+        'RevivePress\\AI\\Assistant\\Assistant' => __DIR__ . '/../..' . '/includes/AI/Assistant/Assistant.php',
+        'RevivePress\\AI\\Assistant\\History' => __DIR__ . '/../..' . '/includes/AI/Assistant/History.php',
+        'RevivePress\\AI\\Assistant\\Rest' => __DIR__ . '/../..' . '/includes/AI/Assistant/Rest.php',
+        'RevivePress\\AI\\Generation\\Client' => __DIR__ . '/../..' . '/includes/AI/Generation/Client.php',
+        'RevivePress\\AI\\Generation\\Rest' => __DIR__ . '/../..' . '/includes/AI/Generation/Rest.php',
+        'RevivePress\\AI\\Generation\\RuleDrafter' => __DIR__ . '/../..' . '/includes/AI/Generation/RuleDrafter.php',
+        'RevivePress\\AI\\Generation\\Writer' => __DIR__ . '/../..' . '/includes/AI/Generation/Writer.php',
+        'RevivePress\\AI\\Mcp\\AdminRest' => __DIR__ . '/../..' . '/includes/AI/Mcp/AdminRest.php',
+        'RevivePress\\AI\\Mcp\\Auth' => __DIR__ . '/../..' . '/includes/AI/Mcp/Auth.php',
+        'RevivePress\\AI\\Mcp\\OAuth\\Authorize' => __DIR__ . '/../..' . '/includes/AI/Mcp/OAuth/Authorize.php',
+        'RevivePress\\AI\\Mcp\\OAuth\\Clients' => __DIR__ . '/../..' . '/includes/AI/Mcp/OAuth/Clients.php',
+        'RevivePress\\AI\\Mcp\\OAuth\\Metadata' => __DIR__ . '/../..' . '/includes/AI/Mcp/OAuth/Metadata.php',
+        'RevivePress\\AI\\Mcp\\OAuth\\Server' => __DIR__ . '/../..' . '/includes/AI/Mcp/OAuth/Server.php',
+        'RevivePress\\AI\\Mcp\\OAuth\\Store' => __DIR__ . '/../..' . '/includes/AI/Mcp/OAuth/Store.php',
+        'RevivePress\\AI\\Mcp\\Protocol' => __DIR__ . '/../..' . '/includes/AI/Mcp/Protocol.php',
+        'RevivePress\\AI\\Mcp\\RateLimiter' => __DIR__ . '/../..' . '/includes/AI/Mcp/RateLimiter.php',
+        'RevivePress\\AI\\Mcp\\SelfTest' => __DIR__ . '/../..' . '/includes/AI/Mcp/SelfTest.php',
+        'RevivePress\\AI\\Mcp\\Server' => __DIR__ . '/../..' . '/includes/AI/Mcp/Server.php',
+        'RevivePress\\AI\\Mcp\\Tools' => __DIR__ . '/../..' . '/includes/AI/Mcp/Tools.php',
+        'RevivePress\\AI\\Module' => __DIR__ . '/../..' . '/includes/AI/Module.php',
+        'RevivePress\\AI\\Settings' => __DIR__ . '/../..' . '/includes/AI/Settings.php',
+        'RevivePress\\AI\\Support' => __DIR__ . '/../..' . '/includes/AI/Support.php',
         'RevivePress\\Api\\Callbacks\\ManagerCallbacks' => __DIR__ . '/../..' . '/includes/Api/Callbacks/ManagerCallbacks.php',
         'RevivePress\\Api\\SettingsApi' => __DIR__ . '/../..' . '/includes/Api/SettingsApi.php',
         'RevivePress\\Base\\Actions' => __DIR__ . '/../..' . '/includes/Base/Actions.php',
@@ -40,21 +89,45 @@ class ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf
         'RevivePress\\Base\\Localization' => __DIR__ . '/../..' . '/includes/Base/Localization.php',
         'RevivePress\\Base\\RatingNotice' => __DIR__ . '/../..' . '/includes/Base/RatingNotice.php',
         'RevivePress\\Base\\Uninstall' => __DIR__ . '/../..' . '/includes/Base/Uninstall.php',
-        'RevivePress\\Core\\FetchPosts' => __DIR__ . '/../..' . '/includes/Core/FetchPosts.php',
-        'RevivePress\\Core\\PostRepublish' => __DIR__ . '/../..' . '/includes/Core/PostRepublish.php',
         'RevivePress\\Core\\RepublishInfo' => __DIR__ . '/../..' . '/includes/Core/RepublishInfo.php',
         'RevivePress\\Core\\RewritePermalinks' => __DIR__ . '/../..' . '/includes/Core/RewritePermalinks.php',
+        'RevivePress\\Core\\Rules\\RuleEngine' => __DIR__ . '/../..' . '/includes/Core/Rules/RuleEngine.php',
+        'RevivePress\\Core\\Rules\\RuleStore' => __DIR__ . '/../..' . '/includes/Core/Rules/RuleStore.php',
+        'RevivePress\\Core\\Rules\\RuleTemplates' => __DIR__ . '/../..' . '/includes/Core/Rules/RuleTemplates.php',
+        'RevivePress\\Core\\Rules\\RuleTransfer' => __DIR__ . '/../..' . '/includes/Core/Rules/RuleTransfer.php',
+        'RevivePress\\Core\\Rules\\RulesPage' => __DIR__ . '/../..' . '/includes/Core/Rules/RulesPage.php',
+        'RevivePress\\Core\\ScheduleRest' => __DIR__ . '/../..' . '/includes/Core/ScheduleRest.php',
         'RevivePress\\Core\\SiteCache' => __DIR__ . '/../..' . '/includes/Core/SiteCache.php',
+        'RevivePress\\Engine\\Clock' => __DIR__ . '/../..' . '/includes/Engine/Clock.php',
+        'RevivePress\\Engine\\Coordinator' => __DIR__ . '/../..' . '/includes/Engine/Coordinator.php',
+        'RevivePress\\Engine\\GlobalToRule' => __DIR__ . '/../..' . '/includes/Engine/GlobalToRule.php',
+        'RevivePress\\Engine\\Lock' => __DIR__ . '/../..' . '/includes/Engine/Lock.php',
+        'RevivePress\\Engine\\Migration' => __DIR__ . '/../..' . '/includes/Engine/Migration.php',
+        'RevivePress\\Engine\\Reconciler' => __DIR__ . '/../..' . '/includes/Engine/Reconciler.php',
+        'RevivePress\\Engine\\Recurrence' => __DIR__ . '/../..' . '/includes/Engine/Recurrence.php',
+        'RevivePress\\Engine\\Runner' => __DIR__ . '/../..' . '/includes/Engine/Runner.php',
+        'RevivePress\\Engine\\ScheduleStore' => __DIR__ . '/../..' . '/includes/Engine/ScheduleStore.php',
+        'RevivePress\\Engine\\Schedule\\Config' => __DIR__ . '/../..' . '/includes/Engine/Schedule/Config.php',
+        'RevivePress\\Engine\\Schedule\\Manager' => __DIR__ . '/../..' . '/includes/Engine/Schedule/Manager.php',
+        'RevivePress\\Engine\\Scheduler' => __DIR__ . '/../..' . '/includes/Engine/Scheduler.php',
+        'RevivePress\\Engine\\Selector' => __DIR__ . '/../..' . '/includes/Engine/Selector.php',
+        'RevivePress\\Engine\\Strategy' => __DIR__ . '/../..' . '/includes/Engine/Strategy.php',
+        'RevivePress\\Engine\\StrategyHelpers' => __DIR__ . '/../..' . '/includes/Engine/StrategyHelpers.php',
+        'RevivePress\\Engine\\StrategyUpdate' => __DIR__ . '/../..' . '/includes/Engine/StrategyUpdate.php',
         'RevivePress\\Helpers\\Ajax' => __DIR__ . '/../..' . '/includes/Helpers/Ajax.php',
-        'RevivePress\\Helpers\\Fields' => __DIR__ . '/../..' . '/includes/Helpers/Fields.php',
+        'RevivePress\\Helpers\\Defaults' => __DIR__ . '/../..' . '/includes/Helpers/Defaults.php',
+        'RevivePress\\Helpers\\Docs' => __DIR__ . '/../..' . '/includes/Helpers/Docs.php',
         'RevivePress\\Helpers\\HelperFunctions' => __DIR__ . '/../..' . '/includes/Helpers/HelperFunctions.php',
         'RevivePress\\Helpers\\Hooker' => __DIR__ . '/../..' . '/includes/Helpers/Hooker.php',
         'RevivePress\\Helpers\\Logger' => __DIR__ . '/../..' . '/includes/Helpers/Logger.php',
+        'RevivePress\\Helpers\\SaveBar' => __DIR__ . '/../..' . '/includes/Helpers/SaveBar.php',
         'RevivePress\\Helpers\\Scheduler' => __DIR__ . '/../..' . '/includes/Helpers/Scheduler.php',
         'RevivePress\\Helpers\\SettingsData' => __DIR__ . '/../..' . '/includes/Helpers/SettingsData.php',
         'RevivePress\\Helpers\\Sitepress' => __DIR__ . '/../..' . '/includes/Helpers/Sitepress.php',
+        'RevivePress\\Helpers\\SocialIcons' => __DIR__ . '/../..' . '/includes/Helpers/SocialIcons.php',
         'RevivePress\\Loader' => __DIR__ . '/../..' . '/includes/Loader.php',
         'RevivePress\\Pages\\Dashboard' => __DIR__ . '/../..' . '/includes/Pages/Dashboard.php',
+        'RevivePress\\Pages\\ResultsTeaser' => __DIR__ . '/../..' . '/includes/Pages/ResultsTeaser.php',
         'RevivePress\\Tools\\Database' => __DIR__ . '/../..' . '/includes/Tools/Database.php',
         'RevivePress\\Tools\\Updates' => __DIR__ . '/../..' . '/includes/Tools/Updates.php',
     );
@@ -62,9 +135,9 @@ class ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit8e82ff72b5e9bc15833462a0f03d3fcf::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b::$classMap;
 
         }, null, ClassLoader::class);
     }
