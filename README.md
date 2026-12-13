@@ -1,148 +1,158 @@
-![RevivePress](.github/banner.png "Plugin Banner")
+<p align="center">
+  <img src=".github/banner.png" alt="RevivePress: keep your old content evergreen" />
+</p>
 
-# RevivePress
-RevivePress (formerly WP Auto Republish), the all-in-one tool for republishing & cloning old posts and pages which push old posts to your front page, the top of archive pages, and back into RSS feeds. Ideal for sites with a large repository of evergreen content.
+<h1 align="center">RevivePress</h1>
 
-[![WP compatibility](https://plugintests.com/plugins/wp-auto-republish/wp-badge.svg)](https://plugintests.com/plugins/wp-last-modified-info/latest) 
-[![PHP compatibility](https://plugintests.com/plugins/wp-auto-republish/php-badge.svg)](https://plugintests.com/plugins/wp-last-modified-info/latest)
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/iamsayan/wp-auto-republish)
-![PHP](https://img.shields.io/badge/php-v7.3%2B-blue)
-![GitHub Release Date](https://img.shields.io/github/release-date/iamsayan/wp-auto-republish?logo=github)
-![GitHub last commit](https://img.shields.io/github/last-commit/iamsayan/wp-auto-republish?logo=github)
-![GitHub Repo stars](https://img.shields.io/github/stars/iamsayan/wp-auto-republish?style=social)
-![GitHub forks](https://img.shields.io/github/forks/iamsayan/wp-auto-republish?style=social)
+<p align="center">
+  Republish old WordPress posts on a schedule, so your best content reaches the front page, archives and RSS feeds again.
+</p>
 
-## Description
+<p align="center">
+  <a href="https://wordpress.org/plugins/wp-auto-republish/"><img src="https://img.shields.io/wordpress/plugin/v/wp-auto-republish?label=WordPress.org&logo=wordpress" alt="Version on WordPress.org" /></a>
+  <a href="https://wordpress.org/plugins/wp-auto-republish/"><img src="https://img.shields.io/wordpress/plugin/installs/wp-auto-republish?logo=wordpress" alt="Active installs" /></a>
+  <a href="https://wordpress.org/support/plugin/wp-auto-republish/reviews/"><img src="https://img.shields.io/wordpress/plugin/stars/wp-auto-republish?logo=wordpress" alt="Rating" /></a>
+  <img src="https://img.shields.io/badge/WordPress-5.3%2B-21759b?logo=wordpress" alt="Requires WordPress 5.3 or later" />
+  <img src="https://img.shields.io/badge/PHP-7.4%2B-777bb4?logo=php&logoColor=white" alt="Requires PHP 7.4 or later" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="License: GPL-3.0" /></a>
+</p>
 
-The RevivePress (formerly WP Auto Republish) plugin helps revive old posts by resetting the published date to the current date. This will push old posts to your front page, the top of archive pages, and back into RSS feeds. Ideal for sites with a large repository of evergreen content.
+<p align="center">
+  <a href="https://wordpress.org/plugins/wp-auto-republish/">Download</a> ·
+  <a href="https://docs.wprevivepress.com/?utm_source=github&utm_medium=readme">Documentation</a> ·
+  <a href="https://wprevivepress.com/features/?utm_source=github&utm_medium=readme">Features</a> ·
+  <a href="https://wprevivepress.com/pricing/?utm_source=github&utm_medium=readme">Premium</a>
+</p>
 
-[Free Demo](https://api.wprevivepress.com/demo-auto-login-free) | [Premium Demo](https://api.wprevivepress.com/demo-auto-login) | [Get Premium](https://wprevivepress.com/pricing/?utm_source=landing&utm_medium=github)
+---
 
-Like RevivePress plugin? Consider leaving a [5 star review](https://wordpress.org/support/plugin/wp-auto-republish/reviews/?rate=5#new-post).
+Most blogs have a long tail of good posts that nobody sees any more. RevivePress picks some of them on a schedule you set and gives them today's date, which moves them back to the top of your front page, your archives and your RSS feed. The URL, the comments and the content stay as they are.
 
-### Why would you want to do this? Here are a few reasons:
+![The RevivePress rule builder: schedule, post selection and the next runs](.wordpress-org/screenshot-1.png)
 
-1. New visitors to your site haven't seen your old content. <strong>This will help them discover it.</strong>
-2. Old content won't show up in date-based searches on search engines, but resetting the date can make them <strong>look fresh again</strong>.
-3. People <strong>like to share and link to new content, </strong>and they determine that by looking at the publication date.
-4. It will highlight older posts by moving them back to <strong>front page and in the RSS feed</strong>.
-5. RevivePress will improve your <strong>blog visibility, traffic and SEO</strong>!
-6. And also <strong>Google likes updated content</strong> if it’s done right.
+## Why republish old posts?
 
-#### What does this plugin do?
+- **New readers find old content.** People who joined last month have never seen what you wrote two years ago.
+- **Fresh dates get shared.** Readers and other sites prefer to link to content that looks current.
+- **Your feed and front page stay active,** even in weeks when you don't publish anything new.
+- **Search engines notice updated content,** especially when you refresh it, not just re-date it.
 
-This plugin helps revive old posts by resetting the published date to the current date and push old posts to your front page, the top of archive pages, and back into RSS feeds.
+## Features
 
-#### Key Features
+### In the free plugin
 
-* Automatically republish your all posts.
-* Set minimum republish interval and randomness interval.
-* Display original publication date Before/After post.
-* Exclude or include posts by category or tags.
-* Force exclude/include posts by their ID.
-* Can select post in ASC / DESC order.
-* Compatible with any timezone.
-* Supports Indexing API by Rank Math.
-* Automatically purge site cache (limited) after republishing.
+- **Republish Rules.** One rule that picks posts and republishes them on its own schedule: every few minutes, hours, days, weeks or months, only on chosen weekdays, and only inside a daily time window.
+- **Templates and Build with AI.** Start from a blank rule or a ready-made template (Daily evergreen boost, Monday throwback, Weekend revival, Popular posts), or describe the rule in plain words and let AI draft it.
+- **A live rule summary.** The builder lists the upcoming runs as you edit, so you see exactly what will happen before you save.
+- **Precise post selection.** Post types, categories, tags and other terms to include or exclude, pick order, post age, and posts to always include or never touch.
+- **Natural timing.** Put the republished post at the top of the list or just below your newest post, with an optional random delay.
+- **"Originally posted on" note.** Show readers the original date above or below the post, in the format you choose.
+- **Safe dates and links.** Time zones and daylight saving time are handled for you, and permalinks that contain dates keep working.
+- **Cache clearing** for common caching plugins after each republish.
+- **Write with AI.** Title ideas and an "Updated on" note in the post editor, using the AI provider your site already connects. Nothing changes until you pick a suggestion.
+- **Abilities and MCP.** RevivePress registers its actions with the WordPress Abilities API and offers an MCP endpoint, so AI assistants such as Claude or ChatGPT can list and explain republishes with your permission.
 
-#### Premium Features
+### In RevivePress Premium
 
-* Supports all free version features.
-* **Automatic Social Media Share**.
-* Custom post types support.
-* Custom taxonomies support.
-* **Individual post republishing (also supports repeated)**.
-* Scheduled post republishing.
-* Date & time based republishing.
-* Custom post republish interval.
-* Custom title for each republish event.
-* Trigger publish event at the time of republish.
-* Automatic Site or Single Post Cache Purge Support (supports most of the cache plugins and hosting platforms)
-* Custom date range for republishing.
-* Change Post Status after Last Republish.
-* One click instant republish.
-* WordPress Sticky Posts Support.
-* OneSignal Push Notification Support.
-* Show all republished history in logs.
-* Can change the post name on every republish.
-* Shows all single upcoming republication in a dashboard widget.
-* Shows single republication info in a admin column.
-* Can hide last original published info from frontend.
+- **Unlimited rules**, several posts per run, daily limits, one-time and custom-date schedules, and filters by author, status, featured image or sticky posts.
+- **Single posts:** schedule any post from the editor, or Republish, Duplicate and Rewrite & Republish it in one click.
+- **Social sharing** to 11 networks: Facebook Pages, X (Twitter), LinkedIn, Instagram, Threads, Pinterest, Tumblr, Mastodon, Bluesky, Telegram and Discord, with AI captions, image cards and an evergreen re-share queue.
+- **AI refresh:** fresh titles, excerpts and meta descriptions as posts republish, AI evergreen selection, AI Content Refresh Pro with a review queue, and the AI Assistant.
+- **Results:** views before and after each republish, Google Search Console data and targeting, IndexNow, and a weekly email report.
+- **Tools:** Content Calendar, Event Logs, email notifications, WPML and Polylang sync, WooCommerce filters and internal link suggestions.
 
-<strong>[Upgrade to RevivePress Premium](https://wprevivepress.com/pricing/?utm_source=landing&utm_medium=github) now. You can also upgrade to Premium Version directly from your dashboard.</strong>
+Compare every option on the [Free vs Premium](https://docs.wprevivepress.com/getting-started/free-vs-premium/?utm_source=github&utm_medium=readme) page, and try Premium free for 7 days on the [pricing page](https://wprevivepress.com/pricing/?utm_source=github&utm_medium=readme).
 
-### Free and Premium Support
+## Screenshots
 
-Support for the RevivePress plugin on the WordPress forums is free.
+| Republish Rules | Post selection |
+|---|---|
+| ![Republish Rules list](.wordpress-org/screenshot-2.png) | ![Post selection card](.wordpress-org/screenshot-3.png) |
+| **Republish action** | **"Originally posted on" note** |
+| ![Republish action card](.wordpress-org/screenshot-4.png) | ![Display settings](.wordpress-org/screenshot-5.png) |
+| **Write with AI** | **AI provider** |
+| ![Write with AI settings](.wordpress-org/screenshot-6.png) | ![AI provider settings](.wordpress-org/screenshot-7.png) |
 
-Premium world-class support is available via email to all [RevivePress Premium](https://wprevivepress.com/pricing/?utm_source=landing&utm_medium=github) customers.
+## Requirements
 
-> <strong>Note</strong>: Paid customers support is always given priority over free support. Paid customers support is provided via one-to-one email. [Upgrade to Premium](https://wprevivepress.com/pricing/?utm_source=landing&utm_medium=github) to benefit from priority support.
-
-#### Compatibility
-
-* This plugin is tested with W3 Total Cache, WP Super Cache, WP Rocket, WP Fastest Cache, Cachify, Comet Cache, Zen Cache, LiteSpeed Cache, SG Optimizer, HyperCache, Cache Enabler, Swift Performance Lite, Nginx Cache, Proxy Cache, Nginx Helper Cache, Autoptimize, Breeze (Cloudways), Godaddy Managed WordPress Hosting and WP Engine and fully compatible with WordPress Version 4.7 and beyond and also compatible with any WordPress theme.
-
-#### Support
-
-* Community support via the [support forums](https://wordpress.org/support/plugin/wp-auto-republish) at WordPress.org.
-
-#### Contribute
-* Active development of this plugin is handled [on GitHub](https://github.com/iamsayan/wp-auto-republish).
-* Feel free to [fork the project on GitHub](https://github.com/iamsayan/wp-auto-republish) and submit your contributions via pull request.
-
-#### Translations
-
-* Simplified Chinese (zh_CN) by [Changmeng Hu](https://profiles.wordpress.org/cmhello)
+| | Minimum |
+|---|---|
+| WordPress | 5.3 (tested up to 7.2) |
+| PHP | 7.4 |
+| AI features | A WordPress version with the AI client and a connected AI provider. Without them, the AI features stay hidden and everything else works. |
 
 ## Installation
 
-### From within WordPress
-1. Visit 'Plugins > Add New'.
-1. Search for 'RevivePress'.
-1. Activate WP Last Modified Info from your Plugins page.
-1. Go to "after activation" below.
+**From WordPress (recommended)**
 
-### Manually
-1. Upload the `wp-auto-republish` folder to the `/wp-content/plugins/` directory.
-1. Activate RevivePress plugin through the 'Plugins' menu in WordPress.
-1. Go to "after activation" below.
+1. Go to **Plugins → Add New Plugin** and search for "RevivePress".
+2. Click **Install Now**, then **Activate**.
+3. Open **RevivePress** in the admin menu. Your first rule, **Global Republish**, is already there to review.
 
-### After activation
-1. After activation go to 'Settings > RevivePress'.
-1. Enable/disable options and save changes.
+**From GitHub**
 
-### Frequently Asked Questions
+Download the zip from the [latest release](https://github.com/iamsayan/wp-auto-republish/releases/latest), then upload it on **Plugins → Add New Plugin → Upload Plugin**.
 
-#### How to customize original post publication date format?
+New to RevivePress? The [Quick start](https://docs.wprevivepress.com/getting-started/quick-start/?utm_source=github&utm_medium=readme) walks you through your first rule in a few minutes.
 
-To customize original post publication date, you need to add this following snippet to the end of your active theme's functions.php file:
+## Frequently asked questions
 
-`function wpar_override_time_format() {
-    return 'F jS, Y \a\t h:i a';
-}
-add_filter( 'wpar/published_date_format', 'wpar_override_time_format' );`
+<details>
+<summary><strong>Are my posts duplicated?</strong></summary>
 
-#### How to customize the interval of scheduled post and old republish post?
+No. RevivePress updates the date of the original post. Its URL stays the same, and its comments stay with it. (Premium can also publish a fresh copy, if you choose that action.)
+</details>
 
-To customize the interval of scheduled post and old republish post, you need to add this following snippet to the end of your active theme's functions.php file:
+<details>
+<summary><strong>What about permalinks that contain the date?</strong></summary>
 
-`function wpar_override_interval() {
-    return '7200'; // 2 hours
-}
-add_filter( 'wpar/scheduled_post_interval', 'wpar_override_interval' );`
+RevivePress keeps them working. See [Do republished posts get a new URL?](https://docs.wprevivepress.com/help/faq/#do-republished-posts-get-a-new-url) in the docs.
+</details>
 
-#### Are posts duplicated?
+<details>
+<summary><strong>Will it work with my theme?</strong></summary>
 
-No. The date on posts is updated to the current date making a post appear new. URLs don't change and comments continue to display with the post.
+Yes. RevivePress works independently of your theme.
+</details>
 
-#### Doesn't changing the timestamp affect permalinks that include dates?
+<details>
+<summary><strong>Do I need an AI subscription?</strong></summary>
 
-Yes, permalinks with dates would be not be affected on both free version and Premium Version. RevivePress will handle it easily.
+No. Every AI feature is optional and uses the AI provider you connect in WordPress itself. Until one is connected, the AI buttons stay hidden.
+</details>
 
-#### The plugin isn't working or have a bug? ####
+<details>
+<summary><strong>How do I change the format of the original date?</strong></summary>
 
-Post detailed information about the issue in the [support forum](https://wordpress.org/support/plugin/wp-auto-republish) and I will work to fix it.
+Use the **Banner date & time format** setting, or this filter in your theme's `functions.php`:
 
-## Changelog ##
-[View Changelog](CHANGELOG.md)
+```php
+add_filter( 'revivepress/published_date_format', function () {
+	return 'F jS, Y \a\t h:i a';
+} );
+```
+</details>
+
+More answers are in the [FAQ](https://docs.wprevivepress.com/help/faq/?utm_source=github&utm_medium=readme) and [Troubleshooting](https://docs.wprevivepress.com/help/troubleshooting/?utm_source=github&utm_medium=readme).
+
+## Support
+
+- **Free plugin:** ask in the [WordPress.org support forum](https://wordpress.org/support/plugin/wp-auto-republish/).
+- **Premium:** [open a support ticket](https://help.wprevivepress.com/index.php?a=add).
+- **Security issues:** please don't open a public issue. See [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first: it explains how this repository is built and how to test a change.
+
+Translations are managed on [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/wp-auto-republish/). Thanks to Changmeng Hu for the Simplified Chinese translation.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+RevivePress is free software, released under the [GNU General Public License v3](LICENSE).
+
+If RevivePress helps your site, a [5-star review](https://wordpress.org/support/plugin/wp-auto-republish/reviews/#new-post) helps other people find it. Thank you!

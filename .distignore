@@ -14,5 +14,7 @@ package.json
 package-lock.json
 phpcs.xml
 README.md
+SECURITY.md
+CONTRIBUTING.md
 todo
 /bin

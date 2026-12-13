@@ -165,8 +165,14 @@ IndexNow is not used on local or staging sites, or when "Discourage search engin
 
 == Screenshots ==
 
-1. RevivePress - General Tab.
-2. RevivePress - Post Options Tab.
+1. The rule builder: set the schedule, choose which posts to pick and how to republish them, with the next runs listed on the right.
+2. Republish Rules: your rule with its schedule, next run and last run.
+3. Post selection: post types, taxonomies, pick order and post age.
+4. Republish action: put the republished post at the top of the list or just below the newest post, with an optional random delay so the times look natural.
+5. Settings: show an "Originally posted on" note above or below old posts.
+6. Write with AI: title ideas and an "Updated on" note in the post editor, using the AI provider your site connects.
+7. AI provider: choose which connected AI provider RevivePress uses, with a usage limit per hour.
+8. Republish Results (Premium preview): views before and after each republish.
 
 == Changelog ==
 
