@@ -1,6 +1,6 @@
 === RevivePress – Keep your Old Content Evergreen ===
 Contributors: infosatech
-Tags: republish, republishing, old post, old post promoter, SEO, rss
+Tags: republish, old post, old post promoter, SEO, rss
 Requires at least: 5.3
 Tested up to: 7.2
 Stable tag: 2.1.0

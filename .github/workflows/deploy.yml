@@ -39,11 +39,11 @@ jobs:
 
       # GitHub CLI (preinstalled on the runner) instead of the archived
       # actions/upload-release-asset, which no longer runs on current Node.
+      # The deploy action already names the zip after the slug
+      # (wp-auto-republish.zip), so it is uploaded as it is.
       - name: Upload release asset
         env:
           GH_TOKEN: ${{ github.token }}
           ZIP_PATH: ${{ steps.deploy.outputs.zip-path }}
           TAG: ${{ github.event.release.tag_name }}
-        run: |
-          cp "$ZIP_PATH" "${{ github.event.repository.name }}.zip"
-          gh release upload "$TAG" "${{ github.event.repository.name }}.zip" --clobber
+        run: gh release upload "$TAG" "$ZIP_PATH" --clobber
