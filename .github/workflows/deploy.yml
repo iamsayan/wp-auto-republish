@@ -1,38 +1,49 @@
 name: Deploy to WordPress.org
 
+# Publishing a GitHub release deploys that tag to WordPress.org SVN and
+# attaches the plugin zip to the release.
 on:
   release:
     types: [published]
-    
+
+# The release upload needs write access to the repository's releases.
+permissions:
+  contents: write
+
 jobs:
   deploy:
     name: New release
     runs-on: ubuntu-latest
     environment: wp.org plugin
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
 
-    - name: Install Subversion
-      run: sudo apt-get install subversion
-      
-    - name: WordPress Plugin Deploy
-      id: deploy
-      uses: 10up/action-wordpress-plugin-deploy@stable
-      with:
-        generate-zip: true
-      env:
-        SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
-        SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
-        SLUG: wp-auto-republish
-        
-    - name: Upload release asset
-      uses: actions/upload-release-asset@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_path: ${{ steps.deploy.outputs.zip-path }}
-        asset_name: ${{ github.event.repository.name }}.zip
-        asset_content_type: application/zip
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      # Subversion is not preinstalled on current Ubuntu runners. `-y` is
+      # required: without it apt asks for confirmation and aborts the job.
+      - name: Install Subversion
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y subversion
+
+      - name: WordPress Plugin Deploy
+        id: deploy
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        with:
+          generate-zip: true
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: wp-auto-republish
+
+      # GitHub CLI (preinstalled on the runner) instead of the archived
+      # actions/upload-release-asset, which no longer runs on current Node.
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_PATH: ${{ steps.deploy.outputs.zip-path }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cp "$ZIP_PATH" "${{ github.event.repository.name }}.zip"
+          gh release upload "$TAG" "${{ github.event.repository.name }}.zip" --clobber
