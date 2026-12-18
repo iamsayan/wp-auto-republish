@@ -62,6 +62,9 @@ final class Settings {
 			'ai_provider'       => '',
 			'ai_model'          => '',
 			'ai_fallback'       => true,
+			'monthly_token_cap' => 0,
+			'price_input'       => '',
+			'price_output'      => '',
 		);
 	}
 
@@ -121,6 +124,13 @@ final class Settings {
 				$clean[ $key ] = \array_values( \array_unique( \array_filter( \array_map( 'sanitize_key', \array_filter( $list, 'is_scalar' ) ) ) ) );
 			} elseif ( \is_bool( $default ) ) {
 				$clean[ $key ] = \filter_var( $value, FILTER_VALIDATE_BOOLEAN );
+			} elseif ( 'monthly_token_cap' === $key ) {
+				// 0 = no limit.
+				$clean[ $key ] = \is_scalar( $value ) ? \max( 0, \min( 1000000000, (int) $value ) ) : 0;
+			} elseif ( \in_array( $key, array( 'price_input', 'price_output' ), true ) ) {
+				// Price per million tokens; '' = not entered.
+				$raw           = \is_scalar( $value ) ? \str_replace( ',', '.', \trim( (string) $value ) ) : '';
+				$clean[ $key ] = \is_numeric( $raw ) && (float) $raw >= 0 ? (string) \round( \min( 10000, (float) $raw ), 4 ) : '';
 			} elseif ( \is_int( $default ) ) {
 				$clean[ $key ] = \max( 1, \min( 1000, (int) $value ) );
 			} elseif ( 'ai_provider' === $key ) {

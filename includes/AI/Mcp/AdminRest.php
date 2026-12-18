@@ -1,6 +1,6 @@
 <?php
 /**
- * REST routes behind the MCP section of the RevivePress → AI screen.
+ * REST routes behind the MCP section of the RevivePress → AI Tools screen.
  *
  *  GET  revivepress/v1/ai/mcp/status
  *  GET  revivepress/v1/ai/mcp/self-test
@@ -119,18 +119,28 @@ final class AdminRest {
 	 * @return \WP_REST_Response
 	 */
 	public function status() {
+		return \rest_ensure_response( self::status_data() );
+	}
+
+	/**
+	 * MCP status: the status route's body, also printed into the AI Tools
+	 * screen.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return array
+	 */
+	public static function status_data() {
 		Store::maybe_install();
 
-		return \rest_ensure_response(
-			array(
-				'enabled'                 => (bool) Settings::get( 'mcp_enabled' ),
-				'allow_write'             => (bool) Settings::get( 'mcp_allow_write' ),
-				'endpoint'                => Server::endpoint_url(),
-				'oauth_metadata_url'      => Metadata::authorization_server_metadata_url(),
-				'app_passwords_available' => \function_exists( 'wp_is_application_passwords_available' ) && \wp_is_application_passwords_available(),
-				'app_passwords_url'       => \admin_url( 'profile.php#application-passwords-section' ),
-				'clients'                 => Store::list_clients(),
-			)
+		return array(
+			'enabled'                 => (bool) Settings::get( 'mcp_enabled' ),
+			'allow_write'             => (bool) Settings::get( 'mcp_allow_write' ),
+			'endpoint'                => Server::endpoint_url(),
+			'oauth_metadata_url'      => Metadata::authorization_server_metadata_url(),
+			'app_passwords_available' => \function_exists( 'wp_is_application_passwords_available' ) && \wp_is_application_passwords_available(),
+			'app_passwords_url'       => \admin_url( 'profile.php#application-passwords-section' ),
+			'clients'                 => Store::list_clients(),
 		);
 	}
 

@@ -70,8 +70,8 @@ trait HelperFunctions
         } else {
             $label = $post_type->name;
         }
-        // Match the name too: the "Media" label is translated on non-English sites.
-        if ( 'attachment' === $post_type->name || $label == 'Media' || $label == 'media' || $post_type->name == 'elementor_library' ) {
+        // By name: the "Media" label is translated on non-English sites.
+        if ( 'attachment' === $post_type->name || 'elementor_library' === $post_type->name ) {
             return null;
         }
         return $label;
@@ -219,6 +219,32 @@ trait HelperFunctions
     }
 
     /**
+     * Roles chosen in a role setting (`wpar_single_roles`, `instant_roles`).
+     *
+     * An empty list means every role: who may then act is decided by
+     * WordPress' own capabilities (see user_has_cap__premium_only()). A setting that
+     * was never saved means Administrator. Before Tools\SettingsLayout has
+     * rewritten the settings (2.1.1), an empty list still means
+     * Administrator, its meaning up to 2.1.0.
+     *
+     * @since 2.1.1
+     *
+     * @param string $name Setting key.
+     * @return string[]
+     */
+    public function role_setting( $name ) {
+        $settings = get_option( 'wpar_plugin_settings' );
+        if ( !is_array( $settings ) || !isset( $settings[$name] ) ) {
+            return array('administrator');
+        }
+        $roles = array_values( array_filter( array_map( 'strval', array_filter( (array) $settings[$name], 'is_scalar' ) ) ) );
+        if ( empty( $roles ) && !\RevivePress\Tools\SettingsLayout::migrated() ) {
+            return array('administrator');
+        }
+        return $roles;
+    }
+
+    /**
      * Current timestamp, in the site's timezone unless GMT is requested.
      *
      * @since 1.2.6
@@ -340,44 +366,14 @@ trait HelperFunctions
     }
 
     /**
-     * Determines whether the current screen is an edit post screen.
-     *
-     * @since 1.3.2
-     * @return bool Whether or not the current screen is editing an existing post.
-     */
-    protected function is_edit_post_screen() {
-        if ( !\is_admin() ) {
-            return false;
-        }
-        $current_screen = \get_current_screen();
-        return $current_screen->base === 'post' && $current_screen->action !== 'add';
-    }
-
-    /**
-     * Determines whether the current screen is an new post screen.
-     *
-     * @since 1.3.2
-     * @return bool Whether or not the current screen is editing an new post.
-     */
-    protected function is_new_post_screen() {
-        if ( !\is_admin() ) {
-            return false;
-        }
-        $current_screen = \get_current_screen();
-        return $current_screen->base === 'post' && $current_screen->action === 'add';
-    }
-
-    /**
      * Determines if we are currently editing a post with Classic editor.
      *
      * @since 1.3.2
      * @return bool Whether we are currently editing a post with Classic editor.
      */
     protected function is_classic_editor() {
-        if ( !$this->is_edit_post_screen() && !$this->is_new_post_screen() ) {
-            return false;
-        }
-        return !\get_current_screen()->is_block_editor();
+        $screen = ( \function_exists( 'get_current_screen' ) ? \get_current_screen() : null );
+        return $screen && 'post' === $screen->base && !$this->is_block_editor();
     }
 
     /**
@@ -389,27 +385,6 @@ trait HelperFunctions
     protected function is_block_editor() {
         $screen = \get_current_screen();
         return \method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor();
-    }
-
-    /**
-     * Convert a comma separated list of post IDs to an array of integers.
-     *
-     * @since 1.3.1
-     *
-     * @param string|array $input Comma separated IDs, or an array of IDs.
-     * @return int[]
-     */
-    protected function filter_post_ids( $input ) {
-        if ( !is_array( $input ) ) {
-            $input = preg_replace( array(
-                '/[^\\d,]/',
-                '/(?<=,),+/',
-                '/^,+/',
-                '/,+$/'
-            ), '', $input );
-            $input = explode( ',', $input );
-        }
-        return array_map( 'intval', $input );
     }
 
     /**

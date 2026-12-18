@@ -10,11 +10,8 @@
 
 namespace RevivePress\AI\Abilities;
 
+use RevivePress\Core\Rules\RuleEngine;
 use RevivePress\Core\Rules\RuleStore;
-use RevivePress\Engine\Clock;
-use RevivePress\Engine\Schedule\Config;
-use RevivePress\Engine\Schedule\Manager;
-use RevivePress\Engine\ScheduleStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -93,9 +90,9 @@ final class RunRuleNow extends Ability {
 	}
 
 	/**
-	 * Run: arm the rule's row for "now" and hand it to the engine's own
-	 * rule-tick handler (`revivepress/run_rule`, the path Action Scheduler
-	 * deliveries take through Coordinator::on_rule_tick()).
+	 * Run: arm the rule's row for "now" and run the engine's own rule tick
+	 * (RuleEngine::run_now(), the path Action Scheduler deliveries take
+	 * through Coordinator::on_rule_tick()).
 	 *
 	 * @param array $input Input.
 	 *
@@ -136,41 +133,18 @@ final class RunRuleNow extends Ability {
 			);
 		}
 
-		$schedule = RuleStore::schedule_from_config( $config );
-		$previous = ScheduleStore::row( 'rule', $rule_id );
-		$start    = Clock::now();
-		$pending  = $previous
-			&& \in_array( $previous['state'], array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED ), true )
-			&& $previous['run_at_gmt'] > $start;
-
-		$manager = new Manager();
-		$manager->schedule_once( 'rule', $rule_id, $start, 'rule' );
-
-		// Same dispatch as Coordinator::on_rule_tick(); RuleEngine::run_rule()
-		// claims the row, picks posts, records the run and re-arms.
-		\apply_filters( 'revivepress/run_rule', false, $rule_id );
-
-		// A one-shot rule schedule is finished by the tick; keep the run the
-		// user had already scheduled.
-		if ( $pending && ! Config::is_recurring( $schedule ) ) {
-			$manager->schedule_once( 'rule', $rule_id, (int) $previous['run_at_gmt'], 'rule' );
-		}
-
-		$after = RuleStore::get( $rule_id );
-		$ran   = $after && (int) $after['occurrences'] > (int) $rule['occurrences'];
+		// Shared with `wp revivepress rule run`.
+		$result = RuleEngine::run_now( $rule_id );
+		$after  = RuleStore::get( $rule_id );
+		$ran    = $result['ran'];
 
 		$queued = array();
-		$rows   = ScheduleStore::rows( 'post', array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING ), 1000 );
-		foreach ( $rows as $row ) {
-			if ( 'rule:' . $rule_id !== $row['source'] || $row['updated_gmt'] < $start ) {
-				continue;
-			}
-
+		foreach ( $result['queued'] as $row ) {
 			$post = \get_post( (int) $row['object_id'] );
 			if ( $post ) {
 				$queued[] = array(
 					'post'   => self::post_summary( $post ),
-					'run_at' => self::iso( $row['run_at_gmt'] ),
+					'run_at' => Helpers::iso( $row['run_at_gmt'] ),
 				);
 			}
 		}
@@ -182,7 +156,12 @@ final class RunRuleNow extends Ability {
 		);
 
 		if ( ! $ran ) {
-			$out['note'] = 'The rule did not run: its daily cap is reached or another run was in progress.';
+			$reason = isset( $result['reason'] ) ? (string) $result['reason'] : '';
+			if ( 'running' === $reason ) {
+				$out['note'] = 'The rule did not run: another run of it is in progress. Try again in a few minutes.';
+			} else {
+				$out['note'] = 'The rule did not run: its daily cap is reached or another run claimed it first.';
+			}
 		} elseif ( empty( $queued ) ) {
 			$out['note'] = 'The rule ran but found no eligible post (all are too new, excluded, or already queued). Try find-stale-posts with this rule_id.';
 		}

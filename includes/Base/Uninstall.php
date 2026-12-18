@@ -134,6 +134,7 @@ class Uninstall
 			'wpar_plugin_no_thanks_rating_notice',
 			'wpar_plugin_installed_time',
 			'wpar_plugin_dismissed_time',
+			'rvp_rating_notice',
 			'revivepress_hide_permalink_notice',
 			'rvp_social_accounts',
 			'rvp_social_health',
@@ -142,17 +143,28 @@ class Uninstall
 			'wpar_linkedin_accounts_db',
 			'wpar_pinterest_accounts_db',
 			'wpar_tumblr_accounts_db',
-			// AI layer settings.
+			// AI layer settings, and the usage journal (monthly totals and
+			// recent requests).
 			'revivepress_ai',
+			'rvp_ai_usage',
+			'rvp_ai_usage_log',
 			// Insights (Results screen) settings.
 			'rvp_insights',
+			// Monthly client report settings and run state.
+			'rvp_client_report',
+			'rvp_client_report_state',
 			// Search & SEO: Google client + tokens, IndexNow key, sync run
 			// state and the pending IndexNow queue.
 			'rvp_seo',
 			'rvp_seo_sync_state',
 			'rvp_seo_indexnow_queue',
+			// Losing traffic / seasonal peaks computed from Search Console.
+			'rvp_seo_signals',
 			// Social re-share queue run state.
 			'rvp_social_queue',
+			// Newsletter digest: API keys (autoload off) and run state.
+			'rvp_digest_keys',
+			'rvp_digest_state',
 		);
 
 		return array_merge( $options, self::get_engine_options() );
@@ -184,6 +196,8 @@ class Uninstall
 			'rvp_logs_schema',
 			'rvp_log_shares_normalized',
 			'rvp_log_queue_normalized',
+			// Tools\SettingsLayout: settings rewritten for 2.1.1 meanings.
+			'rvp_settings_layout',
 			'rvp_schedules_state',
 			'rvp3_cursor',
 			'rvp_schedules_schema',
@@ -195,12 +209,17 @@ class Uninstall
 			'rvp_oauth_schema',
 			// Schema marker of the Insights view counter table.
 			'rvp_stats_schema',
+			// Schema marker of the Insights hourly view counter table.
+			'rvp_stats_hours_schema',
 			// Schema marker of the Search Console data table.
 			'rvp_seo_schema',
 			// Content calendar: original slots of runs moved earlier.
 			// (Link opportunity metas `_rvp_link_*` go with the `_rvp_`
 			// post meta prefix.)
 			'rvp_calendar_moves',
+			// Engine\Lock row of the newsletter digest.
+			'rvp_digest_lock',
+			'rvp_lock_ai_usage', // Engine\Lock row of AI\Usage::add() (2.1.1).
 		);
 	}
 
@@ -224,6 +243,7 @@ class Uninstall
 			'revivepress/social/retry_bluesky',
 			'revivepress/social/retry_telegram',
 			'revivepress/social/retry_discord',
+			'revivepress/social/retry_google_business',
 			'revivepress/process_facebook_share',
 			'revivepress/process_twitter_share',
 			'revivepress/process_pinterest_share',
@@ -254,11 +274,14 @@ class Uninstall
 			'revivepress/logs/migrate_chunk',
 			'revivepress/insights/cleanup',
 			'revivepress/insights/weekly_report',
+			'revivepress/insights/client_report',
 			'revivepress/seo/sync',
 			'revivepress/seo/sync_continue',
 			'revivepress/seo/indexnow',
 			'revivepress/social/queue',
 			'revivepress/social/card',
+			'revivepress/title_test',
+			'revivepress/digest/send',
 		);
 	}
 
@@ -287,7 +310,13 @@ class Uninstall
 			'rvp_oauth_pending_linkedin',
 			'rvp_oauth_pending_threads',
 			'rvp_oauth_pending_instagram',
+			'rvp_oauth_pending_google_business',
 			'rvp_social_queue_lock',
+			// "From the archive" block's cached post IDs.
+			'rvp_archive_block',
+			// Title tests: daily check for tests without a queued job (cleared
+			// on deactivation so reactivation re-arms them at once).
+			'rvp_title_test_check',
 		);
 	}
 
@@ -317,7 +346,8 @@ class Uninstall
 		// rate-limit counters (`rvp_insights_*`).
 		// Search & SEO: OAuth pending marker, URL-miss cache, IndexNow retry
 		// counter (`rvp_seo_*`).
-		foreach ( array( 'rvp_mcp_', 'rvp_ai_', 'rvp_insights_', 'rvp_seo_' ) as $prefix ) {
+		// Content Health: overlap scan cache (`rvp_health_*`).
+		foreach ( array( 'rvp_mcp_', 'rvp_ai_', 'rvp_insights_', 'rvp_seo_', 'rvp_health_' ) as $prefix ) {
 			$wpdb->query(
 				$wpdb->prepare(
 					"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
@@ -395,6 +425,7 @@ class Uninstall
 		// Drop the Insights daily view counter table (premium-only class, so
 		// named literally like the log table).
 		self::drop_table( $wpdb->prefix . 'rvp_stats' );
+		self::drop_table( $wpdb->prefix . 'rvp_stats_hours' );
 
 		// Drop the Search Console data table (premium-only class, so named
 		// literally like the log table).
@@ -437,10 +468,10 @@ class Uninstall
 	/**
 	 * Remove the capabilities of the post types removed in 2.0.
 	 *
-	 * Uninstall ships in the free build, so the cap map is inlined rather than
-	 * referencing the premium Capabilities/Extras classes.
+	 * Uninstall ships in the free build; the premium Core\Premium\Capabilities
+	 * calls this too, on activation, deactivation and once after upgrading.
 	 */
-	private static function remove_legacy_caps() {
+	public static function remove_legacy_caps() {
 		$caps = array();
 
 		foreach ( self::LEGACY_POST_TYPES as $singular ) {

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to RevivePress are listed here, newest first. The same notes appear on [WordPress.org](https://wordpress.org/plugins/wp-auto-republish/#developers) and in the [documentation](https://docs.wprevivepress.com/help/changelog/).
+All notable changes to RevivePress are listed here, newest first. The same notes appear on [WordPress.org](https://wordpress.org/plugins/wp-auto-republish/#developers) and in the [documentation](https://wprevivepress.com/docs/help/changelog/).
 
 ## 2.1.0
 Release Date: 12th December, 2026

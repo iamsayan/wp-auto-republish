@@ -6,7 +6,7 @@ Thanks for taking the time to help! Bug reports, ideas and pull requests are all
 
 - **Found a security problem?** Don't open an issue. Follow [SECURITY.md](SECURITY.md).
 - **Need help using the plugin?** Ask in the [WordPress.org support forum](https://wordpress.org/support/plugin/wp-auto-republish/). Issues here are for bugs and improvements.
-- **Check the [documentation](https://docs.wprevivepress.com/?utm_source=github&utm_medium=contributing)** and the existing issues first. Your question may already have an answer.
+- **Check the [documentation](https://wprevivepress.com/docs/?utm_source=github&utm_medium=contributing)** and the existing issues first. Your question may already have an answer.
 
 ## How this repository works
 

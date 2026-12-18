@@ -170,10 +170,8 @@ final class Runner {
      * @return array|null Decoded rule config; null for non-rule sources.
      */
     private function rule_config_for( $source ) {
-        if ( 0 !== strpos( (string) $source, 'rule:' ) ) {
-            return null;
-        }
-        return RuleStore::config( (int) substr( (string) $source, 5 ) );
+        $rule_id = ScheduleStore::rule_id_from_source( $source );
+        return ( $rule_id ? RuleStore::config( $rule_id ) : null );
     }
 
     /**
@@ -191,7 +189,7 @@ final class Runner {
             'position'   => $this->position_for( $rule_config ),
             'statuses'   => $this->statuses_for( $rule_config ),
             'rule'       => ( \is_array( $rule_config ) ? $rule_config : null ),
-            'rule_id'    => ( 0 === strpos( (string) $source, 'rule:' ) ? (int) substr( (string) $source, 5 ) : 0 ),
+            'rule_id'    => ScheduleStore::rule_id_from_source( $source ),
         );
     }
 

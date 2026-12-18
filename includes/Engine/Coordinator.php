@@ -16,6 +16,7 @@
 namespace RevivePress\Engine;
 
 use RevivePress\Engine\Schedule\Manager;
+use RevivePress\Core\Rules\RuleEngine;
 use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Helpers\Hooker;
 use RevivePress\Helpers\HelperFunctions;
@@ -204,24 +205,26 @@ final class Coordinator {
      * @return bool
      */
     private function has_next_tick() {
-        if ( function_exists( 'as_has_scheduled_action' ) ) {
-            return \as_has_scheduled_action( Scheduler::HOOK_TICK, array(), Scheduler::GROUP );
-        }
-        return (bool) \as_next_scheduled_action( Scheduler::HOOK_TICK, array(), Scheduler::GROUP );
+        return \as_has_scheduled_action( Scheduler::HOOK_TICK, array(), Scheduler::GROUP );
     }
 
     /**
      * The single recurring engine cycle.
      *
-     * @return void
+     * Also run on demand by `wp revivepress reconcile`.
+     *
+     * @since 2.1.1 Returns whether the pass ran.
+     *
+     * @return bool False when the migration still owns the cycle or another
+     *              cycle holds the lock.
      */
     public function tick() {
         // The migration owns the cycle until it completes.
         if ( !self::v2_enabled() ) {
-            return;
+            return false;
         }
         if ( !$this->lock() ) {
-            return;
+            return false;
         }
         try {
             // Rules arm their own schedules; the tick only keeps rows and
@@ -230,6 +233,7 @@ final class Coordinator {
         } finally {
             $this->unlock();
         }
+        return true;
     }
 
     /**
@@ -253,19 +257,16 @@ final class Coordinator {
     }
 
     /**
-     * Run one republish rule.
+     * Run one republish rule (Core\Rules\RuleEngine, free, in every build).
      *
-     * Dispatched through a filter so the engine layer stays decoupled from
-     * rule storage; Core\Rules\RuleEngine is the built-in handler and ships
-     * in every build. A tick nothing claims simply leaves the row for the
-     * reconciler to pick up.
+     * @since 2.1.1 Calls RuleEngine directly instead of the `revivepress/run_rule` filter.
      *
      * @param int $rule_id Rule ID.
      *
      * @return void
      */
     public function on_rule_tick( $rule_id ) {
-        $this->do_filter( 'run_rule', false, (int) $rule_id );
+        ( new RuleEngine() )->run_rule( (int) $rule_id );
     }
 
     /**

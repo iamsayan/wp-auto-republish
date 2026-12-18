@@ -86,4 +86,18 @@ final class Clock {
 
 		return $dt->format( $format );
 	}
+
+	/**
+	 * The site's "date @ time" display format.
+	 *
+	 * Format a UTC epoch with it through wp_date(), which translates month
+	 * and weekday names; utc_to_local() is for machine formats only.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return string
+	 */
+	public static function display_format() {
+		return \get_option( 'date_format' ) . ' @ ' . \get_option( 'time_format' );
+	}
 }

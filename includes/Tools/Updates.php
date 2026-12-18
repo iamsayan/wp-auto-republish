@@ -10,7 +10,6 @@
  */
 namespace RevivePress\Tools;
 
-use RevivePress\Helpers\Ajax;
 use RevivePress\Helpers\Hooker;
 use RevivePress\Base\Activate;
 use RevivePress\Base\BaseController;
@@ -19,8 +18,21 @@ defined( 'ABSPATH' ) || exit;
  * Version upgrades and the one-time "configure the plugin" admin pointer.
  */
 class Updates extends BaseController {
-    use Ajax;
     use Hooker;
+    /**
+     * Sites upgrading from a version older than this see the admin pointer.
+     *
+     * @since 2.1.1
+     */
+    const POINTER_VERSION = '1.3.2';
+
+    /**
+     * Admin pointer id (core's dismissed_wp_pointers user meta).
+     *
+     * @since 2.1.1
+     */
+    const POINTER_ID = 'rvp_132';
+
     /**
      * Upgrade routines, keyed by the version that introduced them. Each file
      * runs once, on the first admin load after upgrading past that version.
@@ -39,8 +51,10 @@ class Updates extends BaseController {
      */
     public function register() {
         $this->action( 'admin_init', 'do_updates' );
+        // Settings whose meaning changed in 2.1.1; independent of the
+        // version check so sites already on 2.1.1 builds get it too.
+        \add_action( 'admin_init', array(SettingsLayout::class, 'maybe_migrate'), 1 );
         $this->action( 'admin_enqueue_scripts', 'admin_pointer' );
-        $this->ajax( 'process_hide_pointer', 'hide_pointer' );
     }
 
     /**
@@ -75,6 +89,10 @@ class Updates extends BaseController {
         }
         set_transient( 'rvp_performing_updates', true, MINUTE_IN_SECONDS );
         $installed_version = get_option( 'revivepress_version', '1.0.0' );
+        // Remember an upgrade from before the admin pointer, so it is shown.
+        if ( version_compare( $installed_version, self::POINTER_VERSION, '<' ) ) {
+            update_option( 'revivepress_db_version', $installed_version, false );
+        }
         $updates = self::$updates;
         // Run in ascending version order no matter how entries were added
         // (the premium 1.4.4 entry used to be appended after 1.6.0).
@@ -85,11 +103,6 @@ class Updates extends BaseController {
                 update_option( 'revivepress_version', $version, false );
             }
         }
-        // Save install date.
-        if ( false === boolval( get_option( 'revivepress_install_date' ) ) ) {
-            update_option( 'revivepress_install_date', current_time( 'timestamp' ) );
-            // phpcs:ignore
-        }
         update_option( 'revivepress_version', $this->version, false );
         // Upgrades never fire the activation hook, so seed logging here too.
         Activate::seed_logging_setting();
@@ -99,8 +112,10 @@ class Updates extends BaseController {
     /**
      * Initialise Admin Pointer
      *
-     * Handles the bootstrapping of the admin pointer.
-     * Mainly jQuery code that is self-initialising.
+     * Sites upgrading from a version older than POINTER_VERSION get a
+     * one-time pointer at the menu. Dismissal is core's own: wp-pointer's
+     * `dismiss-wp-pointer` action stores the id in the user's
+     * `dismissed_wp_pointers` meta.
      *
      * @param string $hook_suffix The current admin page.
      * @since 1.3.2
@@ -112,44 +127,33 @@ class Updates extends BaseController {
         if ( !in_array( $hook_suffix, array('index.php', 'plugins.php'), true ) ) {
             return;
         }
-        $db_version = get_option( 'revivepress_db_version', '1.0.0' );
-        $options = array(
-            'heading'  => __( 'RevivePress', 'wp-auto-republish' ),
-            'message'  => sprintf( 
-                /* translators: %s: settings page link */
-                __( 'Go to %s to review & configure the plugin settings.', 'wp-auto-republish' ),
-                '<a href="' . esc_url( add_query_arg( 'page', 'revivepress', admin_url( 'admin.php' ) ) ) . '">' . __( 'RevivePress > Republish Rules', 'wp-auto-republish' ) . '</a>'
-             ),
-            'version'  => '1.3.2',
-            'security' => wp_create_nonce( 'rvp_admin_nonce' ),
-        );
-        // Already shown (or a fresh install that never needed it): just
-        // bring the stored marker up to date.
-        if ( !version_compare( $db_version, $options['version'], '<' ) ) {
-            update_option( 'revivepress_db_version', $this->version, false );
+        // Set by perform_updates() only when upgrading from an older version,
+        // so fresh installs (no option) never see it.
+        if ( !version_compare( (string) get_option( 'revivepress_db_version', self::POINTER_VERSION ), self::POINTER_VERSION, '<' ) ) {
             return;
         }
-        if ( !empty( $options['message'] ) ) {
-            // Core only enqueues the pointer stylesheet when it shows its own pointers.
-            wp_enqueue_style( 'wp-pointer' );
-            wp_enqueue_script(
-                'rvp-update-notice',
-                $this->plugin_url . 'assets/js/update-notice.min.js',
-                array('jquery', 'wp-pointer'),
-                $this->version,
-                true
-            );
-            wp_localize_script( 'rvp-update-notice', 'rvpNoticeL10n', $options );
+        $dismissed = explode( ',', (string) get_user_meta( get_current_user_id(), 'dismissed_wp_pointers', true ) );
+        if ( in_array( self::POINTER_ID, $dismissed, true ) ) {
+            return;
         }
-    }
-
-    /**
-     * AJAX: the pointer was closed, so never show it again.
-     */
-    public function hide_pointer() {
-        $this->verify_request();
-        update_option( 'revivepress_db_version', $this->version, false );
-        $this->success();
+        // Core only enqueues the pointer stylesheet when it shows its own pointers.
+        wp_enqueue_style( 'wp-pointer' );
+        wp_enqueue_script(
+            'rvp-update-notice',
+            $this->plugin_url . 'assets/js/update-notice.min.js',
+            array('jquery', 'wp-pointer'),
+            $this->version,
+            true
+        );
+        wp_localize_script( 'rvp-update-notice', 'rvpNoticeL10n', array(
+            'id'      => self::POINTER_ID,
+            'heading' => __( 'RevivePress', 'wp-auto-republish' ),
+            'message' => sprintf( 
+                /* translators: %s: settings page link */
+                __( 'Go to %s to review & configure the plugin settings.', 'wp-auto-republish' ),
+                '<a href="' . esc_url( add_query_arg( 'page', 'revivepress', admin_url( 'admin.php' ) ) ) . '">' . __( 'RevivePress > Dashboard', 'wp-auto-republish' ) . '</a>'
+             ),
+        ) );
     }
 
 }

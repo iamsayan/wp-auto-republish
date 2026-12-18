@@ -50,7 +50,10 @@ final class SettingsRest {
 			if ( \is_array( $default ) ) {
 				$args[ $key ]['items'] = array( 'type' => 'string' );
 			}
-			if ( \is_int( $default ) ) {
+			if ( 'monthly_token_cap' === $key ) {
+				$args[ $key ]['minimum'] = 0;
+				$args[ $key ]['maximum'] = 1000000000;
+			} elseif ( \is_int( $default ) ) {
 				$args[ $key ]['minimum'] = 1;
 				$args[ $key ]['maximum'] = 1000;
 			}

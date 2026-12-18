@@ -32,20 +32,14 @@ class Localization extends BaseController
 	/**
 	 * Load the plugin translations.
 	 *
-	 * Lookup order: wp-content/languages/plugins/, then the legacy
-	 * wp-content/languages/wp-auto-republish/ folder, then the plugin's own
-	 * languages/ folder. The first-loaded file wins for any string present
-	 * in more than one.
+	 * The legacy wp-content/languages/wp-auto-republish/ folder is loaded
+	 * first, so its strings win; load_plugin_textdomain() then covers
+	 * wp-content/languages/plugins/ and the plugin's own languages/ folder.
 	 */
 	public function load_textdomain() {
-		$locale = get_user_locale();
-		$locale = apply_filters( 'plugin_locale', $locale, 'wp-auto-republish' ); // phpcs:ignore
+		$locale = apply_filters( 'plugin_locale', determine_locale(), 'wp-auto-republish' ); // phpcs:ignore
 
-		unload_textdomain( 'wp-auto-republish' );
-		if ( false === load_textdomain( 'wp-auto-republish', WP_LANG_DIR . '/plugins/wp-auto-republish-' . $locale . '.mo' ) ) {
-			load_textdomain( 'wp-auto-republish', WP_LANG_DIR . '/wp-auto-republish/wp-auto-republish-' . $locale . '.mo' );
-		}
-
-		load_plugin_textdomain( 'wp-auto-republish', false, dirname( $this->plugin ) . '/languages/' ); 
+		load_textdomain( 'wp-auto-republish', WP_LANG_DIR . '/wp-auto-republish/wp-auto-republish-' . $locale . '.mo' );
+		load_plugin_textdomain( 'wp-auto-republish', false, dirname( $this->plugin ) . '/languages/' );
 	}
 }

@@ -10,11 +10,15 @@
 
 namespace RevivePress\Base;
 
+
+use RevivePress\Helpers\Hooker;
 /**
  * Deactivation class.
  */
 class Deactivate
 {
+
+	use Hooker;
 	/**
 	 * Run plugin deactivation process, on every site for a network deactivation.
 	 *
@@ -57,9 +61,10 @@ class Deactivate
 		}
 
 		// Reset the notice/timestamp options.
-		delete_option( 'wpar_plugin_dismiss_rating_notice' );
-		delete_option( 'wpar_plugin_no_thanks_rating_notice' );
-		delete_option( 'wpar_plugin_installed_time' );
+		delete_option( RatingNotice::OPTION );
+		foreach ( RatingNotice::LEGACY_OPTIONS as $option ) {
+			delete_option( $option );
+		}
 		delete_option( 'revivepress_hide_permalink_notice' );
 		delete_option( 'wpar_next_scheduled_timestamp' );
 
@@ -69,7 +74,7 @@ class Deactivate
 		$permalink_structure = str_replace( array( '%wpar_', '%rvp_' ), '%', $permalink_structure );
 		update_option( 'permalink_structure', $permalink_structure );
 
-		do_action( 'revivepress/plugin_deactivate' );
+		self::do_action( 'plugin_deactivate' );
 
 		// Flush permalinks. The rewrite object is not re-initialised by
 		// switch_to_blog(), so a switched site gets its rules rebuilt on its

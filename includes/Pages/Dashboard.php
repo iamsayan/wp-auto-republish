@@ -15,7 +15,6 @@
 
 namespace RevivePress\Pages;
 
-use RevivePress\Api\SettingsApi;
 use RevivePress\Api\Callbacks\ManagerCallbacks;
 use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Helpers\Hooker;
@@ -36,20 +35,22 @@ class Dashboard
 	const OPTION_GROUP = 'wpar_plugin_settings_fields';
 
 	/**
+	 * Hook suffix of the Settings screen (set on admin_menu), '' before that
+	 * or when the user cannot see the screen.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @var string
+	 */
+	public static $hook_suffix = '';
+
+	/**
 	 * Register the settings option, menu and body-class hooks.
 	 *
 	 * @return void
 	 */
 	public function register() {
-		$settings = new SettingsApi();
-		$settings->setSettings( array(
-			array(
-				'option_group' => self::OPTION_GROUP,
-				'option_name'  => 'wpar_plugin_settings',
-				'callback'     => array( new ManagerCallbacks(), 'sanitize_settings' ),
-			),
-		) );
-		$settings->register();
+		$this->action( 'admin_init', 'register_setting' );
 
 		// options.php only accepts this group from users with manage_options
 		// unless told otherwise; follow the plugin's capability filter so a
@@ -58,7 +59,18 @@ class Dashboard
 
 		// Priority 20: runs after RulesPage registers the top-level menu.
 		$this->action( 'admin_menu', 'add_menus', 20 );
-		$this->filter( 'admin_body_class', 'body_class' );
+	}
+
+	/**
+	 * Register the settings option so options.php accepts the form and runs
+	 * ManagerCallbacks::sanitize_settings() on it.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	public function register_setting() {
+		register_setting( self::OPTION_GROUP, 'wpar_plugin_settings', array( new ManagerCallbacks(), 'sanitize_settings' ) );
 	}
 
 	/**
@@ -79,21 +91,18 @@ class Dashboard
 	 * @return string
 	 */
 	public function body_class( $classes ) {
-		if ( isset( $_GET['page'] ) && 'revivepress-settings' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$classes .= ' rvp-settings-page';
-		}
-
-		return $classes;
+		return $classes . ' rvp-settings-page';
 	}
 
 	/**
 	 * Add the Settings submenu. Republish Rules is the primary plugin menu
-	 * (RulesPage owns the top-level page); Settings hangs off it.
+	 * (RulesPage owns the top-level page); Settings hangs off it. The body
+	 * class is added on the screen's own `load-{$hook}`.
 	 *
 	 * @return void
 	 */
 	public function add_menus() {
-		add_submenu_page(
+		self::$hook_suffix = (string) add_submenu_page(
 			'revivepress',
 			__( 'RevivePress Settings', 'wp-auto-republish' ),
 			__( 'Settings', 'wp-auto-republish' ),
@@ -101,6 +110,21 @@ class Dashboard
 			'revivepress-settings',
 			array( $this, 'render_settings_page' )
 		);
+
+		if ( '' !== self::$hook_suffix ) {
+			$this->action( 'load-' . self::$hook_suffix, 'load_screen' );
+		}
+	}
+
+	/**
+	 * The Settings screen is loading.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	public function load_screen() {
+		$this->filter( 'admin_body_class', 'body_class' );
 	}
 
 	/**

@@ -22,12 +22,16 @@
 
 namespace RevivePress\AI\Mcp;
 
+
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Transient-backed counters.
  */
 final class RateLimiter {
+
+	use Hooker;
 
 	/**
 	 * Transient prefix shared by every counter.
@@ -67,7 +71,7 @@ final class RateLimiter {
 		 * @param string $bucket 'auth' (failed auth per IP), 'call' (tools/call
 		 *                       per user) or 'register' (client registrations per IP).
 		 */
-		$limit = (array) \apply_filters( 'revivepress/mcp/rate_limit', $default, $bucket );
+		$limit = (array) self::do_filter( 'mcp/rate_limit', $default, $bucket );
 
 		return array(
 			\max( 1, (int) ( isset( $limit[0] ) ? $limit[0] : $default[0] ) ),
@@ -92,7 +96,7 @@ final class RateLimiter {
 		 *
 		 * @param string $ip REMOTE_ADDR.
 		 */
-		return (string) \apply_filters( 'revivepress/mcp/client_ip', $ip );
+		return (string) self::do_filter( 'mcp/client_ip', $ip );
 	}
 
 	/**

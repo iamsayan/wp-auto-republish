@@ -15,6 +15,7 @@
 namespace RevivePress\Core\Rules;
 
 use RevivePress\Engine\Schedule\Config;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,6 +23,8 @@ defined( 'ABSPATH' ) || exit;
  * Rule templates.
  */
 final class RuleTemplates {
+
+	use Hooker;
 
 	/**
 	 * Template definitions.
@@ -100,7 +103,7 @@ final class RuleTemplates {
 		 *
 		 * @param array $templates Key => {title, desc, icon (dashicon), config, schedule}.
 		 */
-		return (array) \apply_filters( 'revivepress/rule_templates', $templates );
+		return (array) self::do_filter( 'rule_templates', $templates );
 	}
 
 	/**

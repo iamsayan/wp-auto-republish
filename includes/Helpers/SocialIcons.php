@@ -86,6 +86,14 @@ class SocialIcons {
 				'color' => '#5865f2',
 				'bg'    => '#eceefe',
 			),
+			// Storefront glyph (awning over a shop with a door), drawn for
+			// RevivePress; the door runs counter to the body so it stays open
+			// under the default nonzero fill rule.
+			'google_business' => array(
+				'icon'  => 'M4 3h16l2 5a3 3 0 0 1-5.5 1.6A3 3 0 0 1 12 11a3 3 0 0 1-4.5-1.4A3 3 0 0 1 2 8l2-5zM4 12.6V21h16v-8.4a4.9 4.9 0 0 1-3.5-.7A4.9 4.9 0 0 1 12 13a4.9 4.9 0 0 1-4.5-1.1 4.9 4.9 0 0 1-3.5.7zM10 21v-5.5h4V21z',
+				'color' => '#1a73e8',
+				'bg'    => '#e8f0fe',
+			),
 		);
 	}
 

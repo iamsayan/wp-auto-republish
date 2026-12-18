@@ -11,12 +11,16 @@
 namespace RevivePress\Base;
 
 use RevivePress\Core\Rules\RuleStore;
+use RevivePress\Helpers\Hooker;
+use RevivePress\Tools\SettingsLayout;
 
 /**
  * Activation class.
  */
 class Activate
 {
+
+	use Hooker;
 	/**
 	 * Run plugin activation process: record the version, create the plugin's
 	 * tables, open the engine gate on a fresh install and flush rewrites.
@@ -80,7 +84,7 @@ class Activate
 
 		self::seed_logging_setting();
 
-		do_action( 'revivepress/plugin_activate' );
+		self::do_action( 'plugin_activate' );
 
 		flush_rewrite_rules();
 	}
@@ -94,6 +98,10 @@ class Activate
 	 * the key on every save and has no log writer, so re-seeding it there is
 	 * harmless.
 	 * Shared by activation and Tools\Updates (upgrades skip activation).
+	 * Written past the sanitize callback (SettingsLayout::write()): on
+	 * upgrades this runs on admin_init, after register_setting(), where
+	 * sanitize_settings() would strip the key again and drop any key it
+	 * does not know.
 	 *
 	 * @since 2.0.1
 	 */
@@ -102,7 +110,7 @@ class Activate
 		$settings = is_array( $settings ) ? $settings : array();
 		if ( ! isset( $settings['enable_logging'] ) ) {
 			$settings['enable_logging'] = '1';
-			update_option( 'wpar_plugin_settings', $settings );
+			SettingsLayout::write( $settings );
 		}
 	}
 }

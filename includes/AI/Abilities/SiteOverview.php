@@ -101,27 +101,19 @@ final class SiteOverview extends Ability {
 
 		$pending_states = array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING );
 
-		$next_rule = null;
-		foreach ( ScheduleStore::rows( 'rule', $pending_states, 200 ) as $row ) {
-			if ( $row['run_at_gmt'] > 0 && ( null === $next_rule || $row['run_at_gmt'] < $next_rule['run_at_gmt'] ) ) {
-				$next_rule = $row;
-			}
-		}
+		// list_rows(): soonest run first, rows without a run time last.
+		$rule_rows = ScheduleStore::list_rows( 'rule', $pending_states, 1 );
+		$next_rule = ( $rule_rows && $rule_rows[0]['run_at_gmt'] > 0 ) ? $rule_rows[0] : null;
 
-		$post_rows = ScheduleStore::rows( 'post', $pending_states, 1000 );
-		$next_post = null;
-		foreach ( $post_rows as $row ) {
-			if ( $row['run_at_gmt'] > 0 && ( null === $next_post || $row['run_at_gmt'] < $next_post['run_at_gmt'] ) ) {
-				$next_post = $row;
-			}
-		}
+		$post_rows = ScheduleStore::list_rows( 'post', $pending_states, 1000 );
+		$next_post = ( $post_rows && $post_rows[0]['run_at_gmt'] > 0 ) ? $post_rows[0] : null;
 
 		$limit = RuleStore::rule_limit();
 
 		return array(
 			'edition'     => Support::is_premium() ? 'premium' : 'free',
 			'version'     => \defined( 'REVIVEPRESS_VERSION' ) ? (string) REVIVEPRESS_VERSION : '',
-			'site_time'   => self::iso( Clock::now() ),
+			'site_time'   => Helpers::iso( Clock::now() ),
 			'timezone'    => \wp_timezone_string(),
 			'rules'       => array(
 				'total'      => \count( $rules ),
@@ -130,7 +122,7 @@ final class SiteOverview extends Ability {
 				'can_create' => RuleStore::can_create_rules(),
 				'next_run'   => $next_rule ? array(
 					'rule'   => Helpers::source_info( 'rule:' . (int) $next_rule['object_id'] ),
-					'run_at' => self::iso( $next_rule['run_at_gmt'] ),
+					'run_at' => Helpers::iso( $next_rule['run_at_gmt'] ),
 				) : null,
 			),
 			'republishes' => array(
@@ -161,7 +153,7 @@ final class SiteOverview extends Ability {
 		return array(
 			'post_id' => (int) $row['object_id'],
 			'title'   => $post ? \html_entity_decode( \get_the_title( $post ), ENT_QUOTES, 'UTF-8' ) : null,
-			'run_at'  => self::iso( $row['run_at_gmt'] ),
+			'run_at'  => Helpers::iso( $row['run_at_gmt'] ),
 			'source'  => Helpers::source_info( $row['source'] ),
 		);
 	}

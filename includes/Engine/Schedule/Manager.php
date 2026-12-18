@@ -20,8 +20,10 @@
 
 namespace RevivePress\Engine\Schedule;
 
+use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Engine\Clock;
 use RevivePress\Engine\Recurrence;
+use RevivePress\Engine\SaveFilters;
 use RevivePress\Engine\ScheduleStore;
 use RevivePress\Engine\Scheduler;
 use RevivePress\Helpers\Hooker;
@@ -98,10 +100,7 @@ final class Manager {
 				'info'   => sprintf(
 					/* translators: Date & time in localized format. */
 					\__( 'Single Scheduled at: %s', 'wp-auto-republish' ),
-					\wp_date(
-						\get_option( 'date_format' ) . ' @ ' . \get_option( 'time_format' ),
-						(int) $row['run_at_gmt']
-					)
+					\wp_date( Clock::display_format(), (int) $row['run_at_gmt'] )
 				),
 			) );
 		}
@@ -157,7 +156,7 @@ final class Manager {
 
 			if ( $row
 				&& in_array( $row['state'], array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING ), true )
-				&& ( 0 === strpos( (string) $row['source'], 'rule:' ) || 'global' === (string) $row['source'] )
+				&& ( ScheduleStore::rule_id_from_source( $row['source'] ) || 'global' === (string) $row['source'] )
 			) {
 				return; // Pending run owned by a rule (or the v1 global cycle).
 			}
@@ -307,9 +306,10 @@ final class Manager {
 	/**
 	 * Resolve the schedule config for an object.
 	 *
-	 * Posts read their config meta; rules resolve through a filter so the
-	 * premium rules table can supply the config without coupling the free
-	 * engine to premium code.
+	 * Posts read their config meta; rules read their row (a disabled rule
+	 * resolves to the defaults, which disarm it).
+	 *
+	 * @since 2.1.1 Rules read RuleStore directly instead of the `revivepress/rule_schedule_config` filter.
 	 *
 	 * @param string $object_type post|rule.
 	 * @param int    $object_id   Object ID.
@@ -318,9 +318,17 @@ final class Manager {
 	 */
 	public function resolve_config( $object_type, $object_id ) {
 		if ( 'rule' === ScheduleStore::sanitize_type( $object_type ) ) {
-			$config = $this->do_filter( 'rule_schedule_config', null, (int) $object_id );
+			$rule = RuleStore::get( (int) $object_id );
 
-			return is_array( $config ) ? $config : null;
+			if ( ! $rule ) {
+				return null;
+			}
+
+			if ( 1 !== (int) $rule['enabled'] ) {
+				return Config::defaults(); // Disabled rule → disarm.
+			}
+
+			return RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) );
 		}
 
 		return Config::get( (int) $object_id );
@@ -344,7 +352,7 @@ final class Manager {
 	public function resolve_run_config( $object_type, $object_id, $source ) {
 		$source = (string) $source;
 
-		if ( 'post' === ScheduleStore::sanitize_type( $object_type ) && ( 0 === strpos( $source, 'rule:' ) || 'global' === $source ) ) {
+		if ( 'post' === ScheduleStore::sanitize_type( $object_type ) && ( ScheduleStore::rule_id_from_source( $source ) || 'global' === $source ) ) {
 			return null;
 		}
 
@@ -388,19 +396,12 @@ final class Manager {
 
 		// This runs from Action Scheduler (no user), where kses is active:
 		// re-saving the post would strip iframes/scripts from its content.
-		$had_kses = false !== \has_filter( 'content_save_pre', 'wp_filter_post_kses' );
-		\kses_remove_filters();
-
-		try {
-			\wp_update_post( array(
+		SaveFilters::suspend( function () use ( $post_id, $status ) {
+			return \wp_update_post( array(
 				'ID'          => (int) $post_id,
 				'post_status' => $status,
 			) );
-		} finally {
-			if ( $had_kses ) {
-				\kses_init_filters();
-			}
-		}
+		} );
 	}
 
 	/**

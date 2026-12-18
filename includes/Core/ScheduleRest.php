@@ -314,28 +314,19 @@ final class ScheduleRest {
     private function payload( $object_type, $object_id ) {
         $config = ( 'rule' === $object_type ? Config::sanitize( RuleStore::get_schedule_config( $object_id ) ) : Config::get( $object_id ) );
         $row = ScheduleStore::row( $object_type, $object_id );
-        $format = self::display_format();
+        $format = Clock::display_format();
         return array(
             'config'   => $config,
             'summary'  => RulesPage::schedule_summary( $config ),
             'enabled'  => Config::is_enabled( $config ),
             'schedule' => array(
                 'state'       => ( $row ? (string) $row['state'] : ScheduleStore::IDLE ),
-                'next_run'    => ( $row && (int) $row['run_at_gmt'] > 0 ? Clock::utc_to_local( (int) $row['run_at_gmt'], $format ) : '' ),
+                'next_run'    => ( $row && (int) $row['run_at_gmt'] > 0 ? \wp_date( $format, (int) $row['run_at_gmt'] ) : '' ),
                 'occurrences' => ( $row ? (int) $row['occurrences'] : 0 ),
-                'last_run'    => ( $row && (int) $row['last_run_gmt'] > 0 ? Clock::utc_to_local( (int) $row['last_run_gmt'], $format ) : '' ),
+                'last_run'    => ( $row && (int) $row['last_run_gmt'] > 0 ? \wp_date( $format, (int) $row['last_run_gmt'] ) : '' ),
                 'preview'     => $this->format_epochs( Recurrence::preview( $config, Clock::now(), 3 ) ),
             ),
         );
-    }
-
-    /**
-     * The site's date + time display format ("date @ time").
-     *
-     * @return string
-     */
-    private static function display_format() {
-        return \get_option( 'date_format' ) . ' @ ' . \get_option( 'time_format' );
     }
 
     /**
@@ -346,9 +337,9 @@ final class ScheduleRest {
      * @return string[]
      */
     private function format_epochs( array $epochs ) {
-        $format = self::display_format();
+        $format = Clock::display_format();
         return array_map( function ( $epoch ) use($format) {
-            return Clock::utc_to_local( $epoch, $format );
+            return \wp_date( $format, $epoch );
         }, $epochs );
     }
 

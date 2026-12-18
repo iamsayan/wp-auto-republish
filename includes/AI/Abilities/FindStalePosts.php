@@ -124,7 +124,7 @@ final class FindStalePosts extends Ability {
 				'id'                 => (int) $post->ID,
 				'title'              => \html_entity_decode( \get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
 				'type'               => $post->post_type,
-				'published'          => self::iso( $post->post_date_gmt ),
+				'published'          => Helpers::iso( $post->post_date_gmt ),
 				'age_days'           => $published > 0 ? (int) \floor( ( $now - $published ) / DAY_IN_SECONDS ) : null,
 				'republished_before' => $original > 0,
 				'original_published' => Helpers::iso( $original ),

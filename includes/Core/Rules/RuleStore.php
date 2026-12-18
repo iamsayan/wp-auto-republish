@@ -17,13 +17,17 @@ namespace RevivePress\Core\Rules;
 
 use RevivePress\Engine\Clock;
 use RevivePress\Engine\Schedule\Config;
-use RevivePress\Core\Premium\Social\Accounts;
+use RevivePress\Engine\TableSelfHeal;
+use RevivePress\Core\Premium\SocialSelection;
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 /**
  * Rule store: CRUD, config sanitization and legacy migration for the
  * rvp_rules table.
  */
 final class RuleStore {
+    use Hooker;
+    use TableSelfHeal;
     /**
      * Most posts a rule may pick per run (0 still means "every eligible post").
      *
@@ -115,48 +119,6 @@ final class RuleStore {
         $sql = "CREATE TABLE {$table} (\n\t\t\trule_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,\n\t\t\tname VARCHAR(191) NOT NULL DEFAULT '',\n\t\t\tenabled TINYINT UNSIGNED NOT NULL DEFAULT 1,\n\t\t\tconfig LONGTEXT NULL,\n\t\t\tlegacy_id BIGINT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\toccurrences INT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\tlast_run_gmt BIGINT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\tcreated_gmt BIGINT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\tupdated_gmt BIGINT UNSIGNED NOT NULL DEFAULT 0,\n\t\t\tPRIMARY KEY  (rule_id),\n\t\t\tKEY enabled (enabled),\n\t\t\tKEY legacy_id (legacy_id)\n\t\t) {$charset};";
         dbDelta( $sql );
         unset(self::$table_ok[self::table()]);
-    }
-
-    /**
-     * Create the table when it is missing.
-     *
-     * Self-heal for upgrades that never fire the activation hook (WP
-     * auto-updates, WP-CLI and FTP upgrades): without the table every rule
-     * write fails silently, the Global → Rule seed can never persist and the
-     * rule builder reports a save that never landed.
-     *
-     * Runs on every `init`. Front-end and REST requests trust the autoloaded
-     * SCHEMA_OPTION marker instead of a SHOW TABLES query each time; admin,
-     * WP-Cron and WP-CLI requests still verify the table.
-     *
-     * @return void
-     */
-    public static function maybe_upgrade() {
-        $verify = \is_admin() || \wp_doing_cron() || \defined( 'WP_CLI' ) && WP_CLI;
-        if ( !$verify && self::SCHEMA === (int) \get_option( self::SCHEMA_OPTION ) ) {
-            self::$table_ok[self::table()] = true;
-            return;
-        }
-        if ( !self::table_exists() ) {
-            self::install();
-        }
-        if ( self::table_exists() && self::SCHEMA !== (int) \get_option( self::SCHEMA_OPTION ) ) {
-            \update_option( self::SCHEMA_OPTION, self::SCHEMA, true );
-        }
-    }
-
-    /**
-     * Whether the table exists (checked once per request).
-     *
-     * @return bool
-     */
-    public static function table_exists() {
-        $table = self::table();
-        if ( !isset( self::$table_ok[$table] ) ) {
-            global $wpdb;
-            self::$table_ok[$table] = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table;
-        }
-        return self::$table_ok[$table];
     }
 
     /**
@@ -337,11 +299,7 @@ final class RuleStore {
      * @return int[]
      */
     public static function enabled_ids( $limit = 200 ) {
-        $ids = array();
-        foreach ( self::all( true, $limit ) as $row ) {
-            $ids[] = (int) $row['rule_id'];
-        }
-        return $ids;
+        return array_map( 'intval', array_column( self::all( true, $limit ), 'rule_id' ) );
     }
 
     /**
@@ -488,7 +446,8 @@ final class RuleStore {
             'age_max',
             'exclude_before',
             'thumbnail',
-            'sticky'
+            'sticky',
+            'unchanged'
         ) as $scalar_key ) {
             if ( isset( $config[$scalar_key] ) && !is_scalar( $config[$scalar_key] ) ) {
                 unset($config[$scalar_key]);
@@ -514,6 +473,7 @@ final class RuleStore {
             'exclude_before'    => '',
             'thumbnail'         => 'disable',
             'sticky'            => 'disable',
+            'unchanged'         => 'disable',
             'number_posts'      => 1,
             'daily_cap'         => 0,
             'include_ids'       => array(),
@@ -538,9 +498,9 @@ final class RuleStore {
         if ( empty( $out['post_statuses'] ) ) {
             $out['post_statuses'] = array('publish');
         }
-        $out['taxonomies_filter'] = self::pick( $config, 'taxonomies_filter', array('include', 'exclude') );
+        $out['taxonomies_filter'] = Config::enum( $config['taxonomies_filter'] ?? null, array('include', 'exclude'), 'include' );
         $out['taxonomies'] = array_values( array_filter( array_map( 'sanitize_text_field', (array) (( isset( $config['taxonomies'] ) ? $config['taxonomies'] : array() )) ) ) );
-        $out['authors_filter'] = self::pick( $config, 'authors_filter', array('include', 'exclude') );
+        $out['authors_filter'] = Config::enum( $config['authors_filter'] ?? null, array('include', 'exclude'), 'include' );
         $out['authors'] = array_values( array_filter( array_map( 'absint', array_filter( (array) (( isset( $config['authors'] ) ? $config['authors'] : array() )), 'is_scalar' ) ) ) );
         // Case-insensitive match so the canonical 'ID' key survives
         // sanitize-style lowercasing (it used to silently reset to date).
@@ -563,22 +523,17 @@ final class RuleStore {
                 break;
             }
         }
-        $out['order'] = self::pick( $config, 'order', array('old_first', 'new_first') );
+        $out['order'] = Config::enum( $config['order'] ?? null, array('old_first', 'new_first'), 'old_first' );
         $out['randomness'] = max( 0, min( DAY_IN_SECONDS, (int) (( isset( $config['randomness'] ) ? $config['randomness'] : 0 )) ) );
-        $out['republish_action'] = self::pick( $config, 'republish_action', array('repost', 'clone') );
+        $out['republish_action'] = Config::enum( $config['republish_action'] ?? null, array('repost', 'clone'), 'repost' );
         // Where the republished post lands relative to the newest post.
-        $out['post_position'] = self::pick( $config, 'post_position', array('one', 'two') );
+        $out['post_position'] = Config::enum( $config['post_position'] ?? null, array('one', 'two'), 'one' );
         // Per-rule publish-side behaviour (moved out of the global settings).
         // Posted as '1'/'0' radios, imported as booleans.
         $out['silent_publish'] = !empty( $config['silent_publish'] ) && '0' !== (string) $config['silent_publish'];
         $out['keep_guid'] = !empty( $config['keep_guid'] ) && '0' !== (string) $config['keep_guid'];
-        // Social sharing: provider => account IDs. This is the user's stored
-        // *selection*, so only the provider slug and the ID shape are
-        // validated here. Connection state is deliberately NOT applied:
-        // intersecting with Accounts::valid_ids() used to drop an account the
-        // moment its token expired, and the selection stayed lost even after
-        // the same account reconnected. Availability is a runtime question and
-        // is answered at dispatch by Accounts::filter_selection().
+        // Social sharing: provider => account IDs, validated by
+        // SocialSelection::sanitize() (slug and ID shape only).
         //
         // Auto-sharing is premium, so a free build stores no selection at all:
         // the block below is stripped from the free build, which means a
@@ -596,6 +551,7 @@ final class RuleStore {
         }
         $out['thumbnail'] = ( 'enable' === (( isset( $config['thumbnail'] ) ? $config['thumbnail'] : '' )) ? 'enable' : 'disable' );
         $out['sticky'] = ( 'enable' === (( isset( $config['sticky'] ) ? $config['sticky'] : '' )) ? 'enable' : 'disable' );
+        $out['unchanged'] = ( 'enable' === (( isset( $config['unchanged'] ) ? $config['unchanged'] : '' )) ? 'enable' : 'disable' );
         // 0 and the legacy -1 both mean "every eligible post".
         $number = (int) (( isset( $config['number_posts'] ) ? $config['number_posts'] : 1 ));
         // 0/-1 = every eligible post (legacy Global parity); otherwise the
@@ -666,20 +622,75 @@ final class RuleStore {
      * - meta:    write a new meta description to the active SEO plugin
      *            (Yoast, Rank Math, SEOPress, AIOSEO; else the excerpt).
      * - review:  apply nothing: store the AI changes for approval in
-     *            RevivePress → AI → Review queue.
+     *            RevivePress → AI Tools → Review queue.
+     * - web_check: with facts, let the model search the web for current
+     *            values and cite them (2.1.1).
+     * - level:   custom, or a preset of the switches above: light, standard
+     *            or deep (2.1.1). A preset wins over the switches on save.
+     * - title_test: with a fresh title (and without review), A/B test the
+     *            old title against the AI title, then keep the winner (2.1.1).
+     * - test_days: length of that test: 14, 21 or 28 days (2.1.1).
+     * - image:   fresh featured image on refresh (2.1.1): off, generate (AI
+     *            image from the title and excerpt) or library (a matching,
+     *            recently unused image from the media library, no AI cost).
+     *            Not part of the refresh levels; skipped in review mode.
+     * - image_style: style hint of a generated image: photo, illustration
+     *            or flat (2.1.1).
      *
      * @return array
      */
     public static function ai_refresh_defaults() {
         return array(
+            'level'       => 'custom',
             'title'       => false,
             'note'        => false,
             'excerpt'     => false,
             'tone'        => 'neutral',
             'daily_limit' => 5,
             'facts'       => false,
+            'web_check'   => false,
             'meta'        => false,
             'review'      => false,
+            'title_test'  => false,
+            'test_days'   => 14,
+            'image'       => 'off',
+            'image_style' => 'photo',
+        );
+    }
+
+    /**
+     * What each refresh level turns on and off.
+     *
+     * @since 2.1.1
+     *
+     * @return array level => {part => bool}
+     */
+    public static function ai_refresh_levels() {
+        return array(
+            'light'    => array(
+                'title'     => false,
+                'note'      => true,
+                'excerpt'   => false,
+                'meta'      => false,
+                'facts'     => false,
+                'web_check' => false,
+            ),
+            'standard' => array(
+                'title'     => true,
+                'note'      => true,
+                'excerpt'   => true,
+                'meta'      => true,
+                'facts'     => false,
+                'web_check' => false,
+            ),
+            'deep'     => array(
+                'title'     => true,
+                'note'      => true,
+                'excerpt'   => true,
+                'meta'      => true,
+                'facts'     => true,
+                'web_check' => true,
+            ),
         );
     }
 
@@ -698,10 +709,20 @@ final class RuleStore {
             'note',
             'excerpt',
             'facts',
+            'web_check',
             'meta',
             'review'
         ) as $key ) {
             $out[$key] = isset( $raw[$key] ) && is_scalar( $raw[$key] ) && !empty( $raw[$key] ) && '0' !== (string) $raw[$key];
+        }
+        // Web fact-check only acts with "Outdated facts" (AiRefresh checks
+        // both); the choice is kept while facts is off, so switching facts
+        // off and on again does not lose it.
+        $levels = self::ai_refresh_levels();
+        $level = ( isset( $raw['level'] ) && is_scalar( $raw['level'] ) ? sanitize_key( $raw['level'] ) : 'custom' );
+        $out['level'] = ( isset( $levels[$level] ) ? $level : 'custom' );
+        if ( isset( $levels[$out['level']] ) ) {
+            $out = array_merge( $out, $levels[$out['level']] );
         }
         $tones = array(
             'neutral',
@@ -712,6 +733,17 @@ final class RuleStore {
         $tone = ( isset( $raw['tone'] ) && is_scalar( $raw['tone'] ) ? sanitize_key( $raw['tone'] ) : 'neutral' );
         $out['tone'] = ( in_array( $tone, $tones, true ) ? $tone : 'neutral' );
         $out['daily_limit'] = max( 1, min( 100, (int) (( isset( $raw['daily_limit'] ) && is_scalar( $raw['daily_limit'] ) ? $raw['daily_limit'] : 5 )) ) );
+        // Title A/B test: only acts with a fresh title applied right away
+        // (TitleTest::queue checks review; it runs only when a title was
+        // written). Kept while those are off, so the choice is not lost.
+        $out['title_test'] = isset( $raw['title_test'] ) && is_scalar( $raw['title_test'] ) && !empty( $raw['title_test'] ) && '0' !== (string) $raw['title_test'];
+        $days = ( isset( $raw['test_days'] ) && is_numeric( $raw['test_days'] ) ? (int) $raw['test_days'] : 14 );
+        $out['test_days'] = (int) (round( max( 14, min( 28, $days ) ) / 7 ) * 7);
+        // Fresh featured image (2.1.1).
+        $image = ( isset( $raw['image'] ) && is_scalar( $raw['image'] ) ? sanitize_key( $raw['image'] ) : 'off' );
+        $out['image'] = ( in_array( $image, array('off', 'generate', 'library'), true ) ? $image : 'off' );
+        $style = ( isset( $raw['image_style'] ) && is_scalar( $raw['image_style'] ) ? sanitize_key( $raw['image_style'] ) : 'photo' );
+        $out['image_style'] = ( in_array( $style, array('photo', 'illustration', 'flat'), true ) ? $style : 'photo' );
         return $out;
     }
 
@@ -760,10 +792,15 @@ final class RuleStore {
     /**
      * Defaults of the premium "Search Console targeting" options: off.
      *
-     * - mode:         `off`, `declining` (clicks in the last 28 days dropped
-     *                 by at least `drop` % against the 28 days before) or
-     *                 `striking` (average position between `min_position`
-     *                 and `max_position` with at least `min_impressions`).
+     * - mode:         `off`, `declining` (losing traffic: clicks in the
+     *                 last 28 days dropped by at least `drop` % against the
+     *                 same 28 days a year earlier, or the 28 days before;
+     *                 see Seo\Signals), `striking` (average position between
+     *                 `min_position` and `max_position` with at least
+     *                 `min_impressions`) or `seasonal` (posts with a yearly
+     *                 peak whose season starts within `lead_days`; since
+     *                 2.1.1).
+     * - lead_days:    seasonal: days ahead of the season (1-90, default 21).
      * - fallback:     when search data is unavailable (not connected, no
      *                 data yet, sync failing), pick posts with the rule's
      *                 normal ordering instead of picking nothing.
@@ -772,12 +809,15 @@ final class RuleStore {
      */
     public static function search_defaults() {
         return array(
-            'mode'            => 'off',
-            'drop'            => 30,
-            'min_position'    => 8.0,
-            'max_position'    => 20.0,
-            'min_impressions' => 50,
-            'fallback'        => true,
+            'mode'             => 'off',
+            'drop'             => 30,
+            'min_position'     => 8.0,
+            'max_position'     => 20.0,
+            'min_impressions'  => 50,
+            'fallback'         => true,
+            'protect_top'      => false,
+            'protect_position' => 3.0,
+            'lead_days'        => 21,
         );
     }
 
@@ -794,7 +834,7 @@ final class RuleStore {
          *
          * @param bool $active Whether WooCommerce is loaded.
          */
-        return (bool) \apply_filters( 'revivepress/woo/active', class_exists( 'WooCommerce' ) || function_exists( 'WC' ) );
+        return (bool) self::do_filter( 'woo/active', class_exists( 'WooCommerce' ) || function_exists( 'WC' ) );
     }
 
     /**
@@ -850,30 +890,24 @@ final class RuleStore {
             return ( isset( $raw[$key] ) && is_scalar( $raw[$key] ) && is_numeric( $raw[$key] ) ? $raw[$key] : $default );
         };
         $mode = ( isset( $raw['mode'] ) && is_scalar( $raw['mode'] ) ? sanitize_key( $raw['mode'] ) : 'off' );
-        $out['mode'] = ( in_array( $mode, array('off', 'declining', 'striking'), true ) ? $mode : 'off' );
+        $out['mode'] = ( in_array( $mode, array(
+            'off',
+            'declining',
+            'striking',
+            'seasonal'
+        ), true ) ? $mode : 'off' );
         $out['drop'] = max( 1, min( 100, (int) $num( 'drop', 30 ) ) );
         $out['min_position'] = round( max( 1, min( 100, (float) $num( 'min_position', 8 ) ) ), 1 );
         $out['max_position'] = round( max( 1, min( 100, (float) $num( 'max_position', 20 ) ) ), 1 );
         $out['min_impressions'] = max( 0, min( 1000000, (int) $num( 'min_impressions', 50 ) ) );
+        $out['lead_days'] = max( 1, min( 90, (int) $num( 'lead_days', 21 ) ) );
         if ( $out['min_position'] > $out['max_position'] ) {
             list( $out['min_position'], $out['max_position'] ) = array($out['max_position'], $out['min_position']);
         }
+        $out['protect_top'] = isset( $raw['protect_top'] ) && is_scalar( $raw['protect_top'] ) && !empty( $raw['protect_top'] ) && '0' !== (string) $raw['protect_top'];
+        $out['protect_position'] = round( max( 1, min( 20, (float) $num( 'protect_position', 3 ) ) ), 1 );
         $out['fallback'] = !isset( $raw['fallback'] ) || is_scalar( $raw['fallback'] ) && !empty( $raw['fallback'] ) && '0' !== (string) $raw['fallback'];
         return $out;
-    }
-
-    /**
-     * Read an enumerated config value.
-     *
-     * @param array  $config  Raw config.
-     * @param string $key     Config key.
-     * @param array  $allowed Allowed values; the first is the default.
-     *
-     * @return string
-     */
-    private static function pick( array $config, $key, array $allowed ) {
-        $value = ( isset( $config[$key] ) ? sanitize_key( $config[$key] ) : $allowed[0] );
-        return ( in_array( $value, $allowed, true ) ? $value : $allowed[0] );
     }
 
     /**

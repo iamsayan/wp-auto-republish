@@ -17,6 +17,7 @@
 namespace RevivePress\Core\Rules;
 
 use RevivePress\Engine\Clock;
+use RevivePress\Engine\DailyCounter;
 use RevivePress\Engine\Schedule\Config;
 use RevivePress\Engine\Schedule\Manager;
 use RevivePress\Engine\ScheduleStore;
@@ -56,36 +57,8 @@ final class RuleEngine {
 	 * @return void
 	 */
 	public function register() {
-		$this->filter( 'revivepress/rule_schedule_config', 'resolve_schedule_config', 10, 2 );
 		$this->filter( 'revivepress/rule_selection_config', 'resolve_selection_config', 10, 2 );
-		$this->filter( 'revivepress/run_rule', 'run_rule', 10, 2 );
 		$this->action( 'revivepress/rule_deleted', 'on_rule_deleted' );
-	}
-
-	/**
-	 * Supply the schedule config of a rule to the scheduling core.
-	 *
-	 * @param array|null $config  Null default.
-	 * @param int        $rule_id Rule ID.
-	 *
-	 * @return array|null
-	 */
-	public function resolve_schedule_config( $config, $rule_id ) {
-		if ( null !== $config ) {
-			return $config;
-		}
-
-		$rule = RuleStore::get( (int) $rule_id );
-
-		if ( ! $rule ) {
-			return $config;
-		}
-
-		if ( 1 !== (int) $rule['enabled'] ) {
-			return Config::defaults(); // Disabled rule → disarm.
-		}
-
-		return RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) );
 	}
 
 	/**
@@ -117,16 +90,16 @@ final class RuleEngine {
 	 * per-run number and the daily cap), schedules a one-shot per post with
 	 * optional jitter, records the run and re-arms or finishes the series.
 	 *
-	 * @param bool $handled Whether a previous listener handled the tick.
-	 * @param int  $rule_id Rule ID.
+	 * Called by Coordinator::on_rule_tick() (Action Scheduler deliveries)
+	 * and run_now().
 	 *
-	 * @return bool True when the tick was handled.
+	 * @since 2.1.1 Called directly instead of through the `revivepress/run_rule` filter.
+	 *
+	 * @param int $rule_id Rule ID.
+	 *
+	 * @return void
 	 */
-	public function run_rule( $handled, $rule_id ) {
-		if ( $handled ) {
-			return $handled;
-		}
-
+	public function run_rule( $rule_id ) {
 		$rule_id = (int) $rule_id;
 		$rule    = RuleStore::get( $rule_id );
 
@@ -139,13 +112,13 @@ final class RuleEngine {
 				$this->manager->disable( 'rule', $rule_id );
 			}
 
-			return true; // Consumed: nothing to run.
+			return; // Nothing to run.
 		}
 
 		// Atomic claim (duplicate deliveries / concurrent workers lose here).
 		$row = ScheduleStore::claim( 'rule', $rule_id, Clock::now(), 15 * MINUTE_IN_SECONDS );
 		if ( null === $row ) {
-			return true; // Already running or not due.
+			return; // Already running or not due.
 		}
 
 		// Decode the row loaded above rather than re-querying it.
@@ -165,13 +138,12 @@ final class RuleEngine {
 		// second time the same day (one row, re-armed) only counted once and a
 		// rule with fewer eligible posts than its cap never reached it. The
 		// per-day pick counter below closes that gap.
-		$picks_key = 'wpar_daily_rule_' . $rule_id . '_' . Clock::utc_to_local( Clock::now(), 'Ymd' );
 		$daily_cap = (int) ( isset( $config['daily_cap'] ) ? $config['daily_cap'] : 0 );
 		if ( $daily_cap > 0 ) {
 			$day_start = Clock::local_to_utc( Clock::utc_to_local( Clock::now(), 'Y-m-d' ) . ' 00:00:00' );
 			$used      = max(
 				ScheduleStore::count_scheduled_since( 'rule:' . $rule_id, (int) $day_start ),
-				(int) \get_transient( $picks_key )
+				DailyCounter::get( 'wpar_daily_rule_', $rule_id )
 			);
 			$remaining = max( 0, $daily_cap - $used );
 
@@ -179,7 +151,7 @@ final class RuleEngine {
 				// Cap reached: skip this tick but keep the series alive.
 				$this->manager->re_arm( 'rule', $rule_id, $schedule, (int) $rule['occurrences'], 'rule' );
 
-				return true;
+				return;
 			}
 
 			$limit = min( $limit, $remaining );
@@ -203,7 +175,7 @@ final class RuleEngine {
 		}
 
 		if ( ! empty( $post_ids ) ) {
-			\set_transient( $picks_key, (int) \get_transient( $picks_key ) + count( $post_ids ), 2 * DAY_IN_SECONDS );
+			DailyCounter::add( 'wpar_daily_rule_', $rule_id, count( $post_ids ), 2 * DAY_IN_SECONDS );
 		}
 
 		RuleStore::mark_run( $rule_id );
@@ -220,8 +192,71 @@ final class RuleEngine {
 			// One-shot rule schedule: finished.
 			$this->manager->disable( 'rule', $rule_id );
 		}
+	}
 
-		return true;
+	/**
+	 * Run an enabled rule now, outside its schedule ("Run now" of the
+	 * run-rule-now ability and `wp revivepress rule run`).
+	 *
+	 * Arms the rule's row for now and runs the rule tick (run_rule(), the
+	 * path Action Scheduler deliveries take through
+	 * Coordinator::on_rule_tick()), so the run claims the row,
+	 * honors the daily cap, records the run and re-arms like a scheduled one.
+	 * A pending run of a one-time rule schedule is kept.
+	 *
+	 * A run already in progress (row running, lease not expired) is left
+	 * alone: re-arming it would release its claim and run the rule twice.
+	 *
+	 * The caller checks that the rule exists and is enabled.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param int $rule_id Rule ID.
+	 *
+	 * @return array{ran: bool, queued: array[], reason: string} `queued`: the
+	 *         post rows this run armed (ScheduleStore rows). `reason` when the
+	 *         rule did not run: `running` (another run holds the rule) or
+	 *         `skipped` (daily cap reached, or the claim was lost).
+	 */
+	public static function run_now( $rule_id ) {
+		$rule_id  = (int) $rule_id;
+		$rule     = RuleStore::get( $rule_id );
+		$before   = $rule ? (int) $rule['occurrences'] : 0;
+		$schedule = $rule ? RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) ) : Config::defaults();
+		$previous = ScheduleStore::row( 'rule', $rule_id );
+		$start    = Clock::now();
+
+		if ( $previous && ScheduleStore::RUNNING === $previous['state'] && (int) $previous['lease_gmt'] > $start ) {
+			return array(
+				'ran'    => false,
+				'queued' => array(),
+				'reason' => 'running',
+			);
+		}
+
+		$pending = $previous
+			&& \in_array( $previous['state'], array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED ), true )
+			&& $previous['run_at_gmt'] > $start;
+
+		$manager = new Manager();
+		$manager->schedule_once( 'rule', $rule_id, $start, 'rule' );
+
+		( new self() )->run_rule( $rule_id );
+
+		// A one-shot rule schedule is finished by the tick; keep the run the
+		// user had already scheduled.
+		if ( $pending && ! Config::is_recurring( $schedule ) ) {
+			$manager->schedule_once( 'rule', $rule_id, (int) $previous['run_at_gmt'], 'rule' );
+		}
+
+		$after = RuleStore::get( $rule_id );
+		$ran   = $after && (int) $after['occurrences'] > $before;
+
+		return array(
+			'ran'    => $ran,
+			'queued' => $ran ? ScheduleStore::list_rows( 'post', array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING ), 1000, 'rule:' . $rule_id, $start ) : array(),
+			'reason' => $ran ? '' : 'skipped',
+		);
 	}
 
 	/**

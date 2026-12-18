@@ -28,13 +28,17 @@ final class Loader {
         Pages\Dashboard::class,
         Base\Enqueue::class,
         Base\Admin::class,
-        Base\Actions::class,
         Base\RatingNotice::class,
         Tools\Updates::class,
         Pages\ResultsTeaser::class,
         // Admin menu, admin_init actions and wp_ajax_* handlers only. Its
         // static helpers (schedule_summary() etc.) still autoload on demand.
         Core\Rules\RulesPage::class,
+        // Content Health screen; Restore's register() adds only row actions
+        // and an admin-post handler (record() is static, used by the engine).
+        Pages\ContentHealth::class,
+        Core\Restore::class,
+        Pages\HealthBadge::class,
     );
 
     /**
@@ -74,12 +78,10 @@ final class Loader {
         'rvp_log_queue_normalized',
         'rvp_log_hooks_retired',
         'rvp_logs_schema',
+        'rvp_settings_layout',
         'rvp_social_health',
         'revivepress_hide_permalink_notice',
-        'wpar_plugin_installed_time',
-        'wpar_plugin_dismissed_time',
-        'wpar_plugin_no_thanks_rating_notice',
-        'wpar_plugin_dismiss_rating_notice'
+        'rvp_rating_notice'
     );
 
     /**
@@ -119,16 +121,23 @@ final class Loader {
             Pages\Dashboard::class,
             Base\Enqueue::class,
             Base\Admin::class,
-            Base\Actions::class,
             Base\Localization::class,
             Base\RatingNotice::class,
             Core\RewritePermalinks::class,
             Core\SiteCache::class,
             Core\RepublishInfo::class,
+            // "From the archive" block + shortcode (front end and editor).
+            Core\ArchiveBlock::class,
             // Rule system: shipped in the free build too (Free = 1 rule,
             // Premium = multiple rules).
             Core\Rules\RuleEngine::class,
             Core\Rules\RulesPage::class,
+            // Content Health (stale content, exclusions) and Undo republish.
+            Pages\ContentHealth::class,
+            Core\Restore::class,
+            Pages\HealthBadge::class,
+            // WPML/Polylang: republish translations together.
+            Core\TranslationSync::class,
             Core\ScheduleRest::class,
             Engine\Coordinator::class,
             // Free-build Results teaser (sample data + upgrade button). The
@@ -185,6 +194,10 @@ final class Loader {
             add_action( 'rest_api_init', $boot, PHP_INT_MIN );
             add_action( 'action_scheduler_before_process_queue', $boot, PHP_INT_MIN );
         }
+        // `wp revivepress …` commands: WP-CLI only, never on a web request.
+        if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            Cli\Commands::register();
+        }
     }
 
     /**
@@ -213,8 +226,7 @@ final class Loader {
     }
 
     /**
-     * Services whose hooks only ever fire inside a REST request (routes,
-     * `revivepress/social/connect_*`, `revivepress/tools/*`), in wp-admin
+     * Services whose hooks only ever fire inside a REST request (routes), in wp-admin
      * or from an Action Scheduler job (share retries, deferred publishes,
      * tool batches). On front-end page views and REST requests they are
      * instantiated on `rest_api_init` or when an Action Scheduler queue run
@@ -224,7 +236,12 @@ final class Loader {
      * @return array
      */
     public static function lazy_services() {
-        $services = array(Core\ScheduleRest::class, Tools\Database::class);
+        $services = array(
+            Core\ScheduleRest::class,
+            Tools\Database::class,
+            // Hooks only republish/undo events and rule selections.
+            Core\TranslationSync::class,
+        );
         return $services;
     }
 

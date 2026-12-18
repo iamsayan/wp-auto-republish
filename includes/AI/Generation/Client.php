@@ -24,6 +24,8 @@ namespace RevivePress\AI\Generation;
 
 use RevivePress\AI\Settings;
 use RevivePress\AI\Support;
+use RevivePress\AI\Usage;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,6 +33,8 @@ defined( 'ABSPATH' ) || exit;
  * Text and JSON generation through the site's connected provider.
  */
 final class Client {
+
+	use Hooker;
 
 	/**
 	 * Transient prefix of the per-user hourly counters.
@@ -170,7 +174,7 @@ final class Client {
 		 * @param array $out    Reduced schema (this level).
 		 * @param array $schema Original schema (this level).
 		 */
-		return \apply_filters( 'revivepress/ai/provider_schema', $out, $schema );
+		return self::do_filter( 'ai/provider_schema', $out, $schema );
 	}
 
 	/**
@@ -184,7 +188,7 @@ final class Client {
 	 * @return array|\WP_Error Decoded object.
 	 */
 	public static function json( $system, $prompt, array $schema, array $args = array() ) {
-		$ready = self::checks();
+		$ready = self::ready();
 		if ( \is_wp_error( $ready ) ) {
 			return $ready;
 		}
@@ -203,7 +207,7 @@ final class Client {
 			function ( array $candidate ) use ( $system, $prompt, $args, $schema ) {
 				return self::run(
 					function ( array $run_args ) use ( $system, $prompt, $schema, $candidate ) {
-						return self::configure( $system, $prompt, $run_args, $candidate )->as_json_response( $schema );
+						return self::configured($system, $prompt, $run_args, $candidate )->as_json_response( $schema );
 					},
 					$args
 				);
@@ -211,7 +215,7 @@ final class Client {
 			function ( array $candidate ) use ( $spelled, $prompt, $args ) {
 				return self::run(
 					function ( array $run_args ) use ( $spelled, $prompt, $candidate ) {
-						return self::configure( $spelled, $prompt, $run_args, $candidate )->as_output_mime_type( 'application/json' );
+						return self::configured($spelled, $prompt, $run_args, $candidate )->as_output_mime_type( 'application/json' );
 					},
 					$args
 				);
@@ -219,7 +223,7 @@ final class Client {
 			function ( array $candidate ) use ( $spelled, $prompt, $args ) {
 				return self::run(
 					function ( array $run_args ) use ( $spelled, $prompt, $candidate ) {
-						return self::configure( $spelled, $prompt, $run_args, $candidate );
+						return self::configured($spelled, $prompt, $run_args, $candidate );
 					},
 					$args
 				);
@@ -286,7 +290,7 @@ final class Client {
 	 * @return string|\WP_Error
 	 */
 	public static function text( $system, $prompt, array $args = array() ) {
-		$ready = self::checks();
+		$ready = self::ready();
 		if ( \is_wp_error( $ready ) ) {
 			return $ready;
 		}
@@ -295,7 +299,7 @@ final class Client {
 			function ( array $candidate ) use ( $system, $prompt, $args ) {
 				return self::run(
 					function ( array $run_args ) use ( $system, $prompt, $candidate ) {
-						return self::configure( $system, $prompt, $run_args, $candidate );
+						return self::configured($system, $prompt, $run_args, $candidate );
 					},
 					$args
 				);
@@ -322,41 +326,12 @@ final class Client {
 	 * @return \WP_AI_Client_Prompt_Builder|\WP_Error
 	 */
 	public static function builder( $system, $prompt, array $args = array() ) {
-		$ready = self::checks();
+		$ready = self::ready();
 		if ( \is_wp_error( $ready ) ) {
 			return $ready;
 		}
 
-		return self::configure( $system, $prompt, $args );
-	}
-
-	/**
-	 * Availability check, then one unit of the hourly budget. Run once per
-	 * request before attempt().
-	 *
-	 * @since 2.1.0
-	 *
-	 * @return true|\WP_Error
-	 */
-	public static function ready() {
-		return self::checks();
-	}
-
-	/**
-	 * A builder with RevivePress' settings applied for one candidate
-	 * provider from attempt(), without the checks.
-	 *
-	 * @since 2.1.0
-	 *
-	 * @param string|array $system    System instruction.
-	 * @param mixed        $prompt    Prompt.
-	 * @param array        $args      Optional: temperature, max_tokens.
-	 * @param array        $candidate Candidate passed to attempt()'s callback.
-	 *
-	 * @return \WP_AI_Client_Prompt_Builder
-	 */
-	public static function configured( $system, $prompt, array $args, array $candidate ) {
-		return self::configure( $system, $prompt, $args, $candidate );
+		return self::configured($system, $prompt, $args );
 	}
 
 	/**
@@ -739,17 +714,20 @@ final class Client {
 	}
 
 	/**
-	 * Availability check, then one unit of the hourly budget.
+	 * Availability check, then the monthly limit and one unit of the hourly
+	 * budget. Run once per request before attempt().
+	 *
+	 * @since 2.1.0
 	 *
 	 * @return true|\WP_Error
 	 */
-	private static function checks() {
+	public static function ready() {
 		$ready = self::check_ready();
 		if ( \is_wp_error( $ready ) ) {
 			return $ready;
 		}
 
-		$spent = self::spend_budget();
+		$spent = self::spend( 1 );
 
 		return \is_wp_error( $spent ) ? $spent : true;
 	}
@@ -763,8 +741,17 @@ final class Client {
 	 * @return bool
 	 */
 	public static function is_no_model( $result ) {
-		return \is_wp_error( $result )
-			&& 'prompt_invalid_argument' === $result->get_error_code()
+		if ( ! \is_wp_error( $result ) ) {
+			return false;
+		}
+
+		// provider_error() rewraps core's error and keeps the signal here.
+		$data = $result->get_error_data();
+		if ( \is_array( $data ) && ! empty( $data['no_model'] ) ) {
+			return true;
+		}
+
+		return 'prompt_invalid_argument' === $result->get_error_code()
 			&& 0 === \strpos( (string) $result->get_error_message(), 'No models found' );
 	}
 
@@ -788,16 +775,20 @@ final class Client {
 	 * @return string|\WP_Error The reply's text.
 	 */
 	private static function run( callable $make, array $args ) {
+		$feature = isset( $args['feature'] ) ? (string) $args['feature'] : 'other';
+
 		$result = $make( $args )->generate_text_result();
 		if ( \is_wp_error( $result ) ) {
 			return $result;
 		}
+		Usage::record( $result, $feature );
 
 		if ( self::cut_off( $result ) && isset( $args['max_tokens'] ) ) {
 			$args['max_tokens'] = \max( self::RETRY_TOKENS, 4 * (int) $args['max_tokens'] );
 
 			$retry = $make( $args )->generate_text_result();
 			if ( ! \is_wp_error( $retry ) ) {
+				Usage::record( $retry, $feature );
 				$result = $retry;
 			}
 		}
@@ -807,7 +798,7 @@ final class Client {
 			return new \WP_Error(
 				'revivepress_ai_empty',
 				self::cut_off( $result )
-					? \__( 'The AI reply was cut off before it finished. Please try again, or pick a model that does not think first on RevivePress → AI.', 'wp-auto-republish' )
+					? \__( 'The AI reply was cut off before it finished. Please try again, or pick a model that does not think first on RevivePress → AI Tools.', 'wp-auto-republish' )
 					: \__( 'The AI provider sent an empty reply. Please try again.', 'wp-auto-republish' ),
 				array( 'status' => 502 )
 			);
@@ -862,6 +853,11 @@ final class Client {
 
 	/**
 	 * A builder with RevivePress' settings applied, without the checks.
+	 * Pass a candidate from attempt()'s callback to use that provider.
+	 *
+	 * @since 2.1.0
+	 * @since 2.1.1 Public (replaces the configured() wrapper of 2.1.0, same
+	 *              arguments; $args and $candidate are optional).
 	 *
 	 * @param string|array $system    System instruction.
 	 * @param mixed        $prompt    Prompt.
@@ -871,17 +867,25 @@ final class Client {
 	 *
 	 * @return \WP_AI_Client_Prompt_Builder
 	 */
-	private static function configure( $system, $prompt, array $args = array(), $candidate = null ) {
-		$builder = \wp_ai_client_prompt( $prompt )->using_system_instruction( (string) $system );
+	public static function configured( $system, $prompt, array $args = array(), $candidate = null ) {
+		// The builder is mutable: a provider that fails half-way starts over
+		// from a fresh base.
+		$base = function () use ( $system, $prompt, $args ) {
+			$builder = \wp_ai_client_prompt( $prompt )->using_system_instruction( (string) $system );
 
-		if ( isset( $args['temperature'] ) ) {
-			$builder = $builder->using_temperature( (float) $args['temperature'] );
-		}
-		if ( isset( $args['max_tokens'] ) ) {
-			$builder = $builder->using_max_tokens( (int) $args['max_tokens'] );
-		}
+			if ( isset( $args['temperature'] ) ) {
+				$builder = $builder->using_temperature( (float) $args['temperature'] );
+			}
+			if ( isset( $args['max_tokens'] ) ) {
+				$builder = $builder->using_max_tokens( (int) $args['max_tokens'] );
+			}
 
-		// Provider and model chosen on RevivePress → AI. A disconnected
+			return $builder;
+		};
+
+		$builder = $base();
+
+		// Provider and model chosen on RevivePress → AI Tools. A disconnected
 		// provider comes back empty, so generation falls back to core's
 		// automatic pick instead of failing. A preferred model that is gone
 		// is skipped by core, which then uses the provider's first fit.
@@ -894,20 +898,25 @@ final class Client {
 				}
 			} catch ( \Throwable $e ) {
 				// Keep the automatic builder.
-				$builder = \wp_ai_client_prompt( $prompt )->using_system_instruction( (string) $system );
-				if ( isset( $args['temperature'] ) ) {
-					$builder = $builder->using_temperature( (float) $args['temperature'] );
-				}
-				if ( isset( $args['max_tokens'] ) ) {
-					$builder = $builder->using_max_tokens( (int) $args['max_tokens'] );
-				}
+				$builder = $base();
+			}
+		}
+
+		// Let the model search the web (fact-check). A model without web
+		// search is then not found, so callers retry without it.
+		if ( ! empty( $args['web_search'] ) && \class_exists( '\\WordPress\\AiClient\\Tools\\DTO\\WebSearch' ) ) {
+			try {
+				$builder = $builder->using_web_search( new \WordPress\AiClient\Tools\DTO\WebSearch() );
+			} catch ( \Throwable $e ) {
+				// Keep the builder without web search.
+				unset( $e );
 			}
 		}
 
 		/**
 		 * Filters the prompt builder before RevivePress generates with it.
 		 *
-		 * The provider and model picked on RevivePress → AI are already
+		 * The provider and model picked on RevivePress → AI Tools are already
 		 * applied; with "Automatic", core picks the first connected provider
 		 * that fits. Use this to override either from code, e.g.
 		 * `$builder->using_provider( 'anthropic' )` or
@@ -921,7 +930,7 @@ final class Client {
 		 * @param \WP_AI_Client_Prompt_Builder $builder Configured builder.
 		 * @param array                        $args    Arguments passed to builder().
 		 */
-		$filtered = \apply_filters( 'revivepress/ai/prompt_builder', $builder, $args );
+		$filtered = self::do_filter( 'ai/prompt_builder', $builder, $args );
 
 		return $filtered instanceof \WP_AI_Client_Prompt_Builder ? $filtered : $builder;
 	}
@@ -967,10 +976,8 @@ final class Client {
 		$text = \preg_replace( '/\s+/u', ' ', $text );
 		$text = \trim( \str_replace( array( '<', '>' ), array( '‹', '›' ), $text ) );
 
-		if ( \function_exists( 'mb_substr' ) && \mb_strlen( $text ) > $limit ) {
+		if ( \mb_strlen( $text ) > $limit ) {
 			$text = \mb_substr( $text, 0, $limit ) . '…';
-		} elseif ( \strlen( $text ) > $limit ) {
-			$text = \substr( $text, 0, $limit ) . '…';
 		}
 
 		$label = \preg_replace( '/[^a-z_]/', '', \strtolower( $label ) );
@@ -999,24 +1006,64 @@ final class Client {
 	}
 
 	/**
-	 * Count one generation against the current user's hourly budget.
+	 * Monthly limit check, then several units of the hourly budget at once,
+	 * for a request that is not sent through builder() (a generated image
+	 * counts as more than one text request).
 	 *
-	 * @return true|\WP_Error
+	 * @since 2.1.1
+	 *
+	 * @param int $units Budget units the request costs.
+	 *
+	 * @return int|\WP_Error Start of the hourly window charged (UTC epoch),
+	 *                       to pass to refund().
 	 */
-	private static function spend_budget() {
+	public static function spend( $units = 1 ) {
+		$cap = Usage::check_cap();
+		if ( \is_wp_error( $cap ) ) {
+			return $cap;
+		}
+
+		// A request worth more units than the whole hour allows (an image is
+		// 3) takes the full hour rather than never fitting.
+		$units = \min( \max( 1, (int) $units ), \max( 1, self::hourly_limit() ) );
 		$state = self::budget_state();
 
-		if ( $state['count'] >= self::hourly_limit() ) {
+		if ( $state['count'] + $units > self::hourly_limit() ) {
 			return new \WP_Error( 'revivepress_ai_budget', \__( 'You have reached the hourly AI limit. Please try again later.', 'wp-auto-republish' ), array( 'status' => 429 ) );
 		}
 
 		// Fixed window: it starts with the first call of the hour. The start
 		// is kept in the value because a persistent object cache stores no
 		// readable transient timeout.
-		++$state['count'];
+		$state['count'] += $units;
 		\set_transient( self::budget_key(), $state, \max( 1, $state['start'] + HOUR_IN_SECONDS - \time() ) );
 
-		return true;
+		return (int) $state['start'];
+	}
+
+	/**
+	 * Give back hourly budget units taken by spend() for a request that was
+	 * never sent (for example when no connected model can draw images).
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param int $units  Units to give back.
+	 * @param int $window What spend() returned: the window it charged.
+	 *
+	 * @return void
+	 */
+	public static function refund( $units = 1, $window = 0 ) {
+		$units = \max( 0, (int) $units );
+		$state = self::budget_state();
+
+		// Nothing to give back in a window that has already moved on: the
+		// units were charged to an earlier hour, not this one.
+		if ( $units < 1 || $state['count'] < 1 || (int) $window !== $state['start'] ) {
+			return;
+		}
+
+		$state['count'] = \max( 0, $state['count'] - $units );
+		\set_transient( self::budget_key(), $state, \max( 1, $state['start'] + HOUR_IN_SECONDS - \time() ) );
 	}
 
 	/**
@@ -1064,7 +1111,7 @@ final class Client {
 		 *
 		 * @param int $limit Limit from the AI settings.
 		 */
-		return (int) \apply_filters( 'revivepress/ai/hourly_limit', (int) Settings::get( 'hourly_limit' ) );
+		return (int) self::do_filter( 'ai/hourly_limit', (int) Settings::get( 'hourly_limit' ) );
 	}
 
 	/**
@@ -1111,7 +1158,12 @@ final class Client {
 			'revivepress_ai_provider',
 			/* translators: %s: provider error message. */
 			\sprintf( \__( 'The AI provider returned an error: %s', 'wp-auto-republish' ), \wp_strip_all_tags( $error->get_error_message() ) ),
-			array( 'status' => 502 )
+			// no_model: no model could take the request, so nothing was sent
+			// (callers do not count it as a provider call; see is_no_model()).
+			array(
+				'status'   => 502,
+				'no_model' => self::is_no_model( $error ),
+			)
 		);
 	}
 }

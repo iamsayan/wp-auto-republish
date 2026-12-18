@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://wordpress.org/plugins/wp-auto-republish/">Download</a> ·
-  <a href="https://docs.wprevivepress.com/?utm_source=github&utm_medium=readme">Documentation</a> ·
+  <a href="https://wprevivepress.com/docs/?utm_source=github&utm_medium=readme">Documentation</a> ·
   <a href="https://wprevivepress.com/features/?utm_source=github&utm_medium=readme">Features</a> ·
   <a href="https://wprevivepress.com/pricing/?utm_source=github&utm_medium=readme">Premium</a>
 </p>
@@ -61,7 +61,7 @@ Most blogs have a long tail of good posts that nobody sees any more. RevivePress
 - **Results:** views before and after each republish, Google Search Console data and targeting, IndexNow, and a weekly email report.
 - **Tools:** Content Calendar, Event Logs, email notifications, WPML and Polylang sync, WooCommerce filters and internal link suggestions.
 
-Compare every option on the [Free vs Premium](https://docs.wprevivepress.com/getting-started/free-vs-premium/?utm_source=github&utm_medium=readme) page, and try Premium free for 7 days on the [pricing page](https://wprevivepress.com/pricing/?utm_source=github&utm_medium=readme).
+Compare every option on the [Free vs Premium](https://wprevivepress.com/docs/getting-started/free-vs-premium/?utm_source=github&utm_medium=readme) page, and try Premium free for 7 days on the [pricing page](https://wprevivepress.com/pricing/?utm_source=github&utm_medium=readme).
 
 ## Screenshots
 
@@ -93,7 +93,7 @@ Compare every option on the [Free vs Premium](https://docs.wprevivepress.com/get
 
 Download the zip from the [latest release](https://github.com/iamsayan/wp-auto-republish/releases/latest), then upload it on **Plugins → Add New Plugin → Upload Plugin**.
 
-New to RevivePress? The [Quick start](https://docs.wprevivepress.com/getting-started/quick-start/?utm_source=github&utm_medium=readme) walks you through your first rule in a few minutes.
+New to RevivePress? The [Quick start](https://wprevivepress.com/docs/getting-started/quick-start/?utm_source=github&utm_medium=readme) walks you through your first rule in a few minutes.
 
 ## Frequently asked questions
 
@@ -106,7 +106,7 @@ No. RevivePress updates the date of the original post. Its URL stays the same, a
 <details>
 <summary><strong>What about permalinks that contain the date?</strong></summary>
 
-RevivePress keeps them working. See [Do republished posts get a new URL?](https://docs.wprevivepress.com/help/faq/#do-republished-posts-get-a-new-url) in the docs.
+RevivePress keeps them working. See [Do republished posts get a new URL?](https://wprevivepress.com/docs/help/faq/#do-republished-posts-get-a-new-url) in the docs.
 </details>
 
 <details>
@@ -133,7 +133,7 @@ add_filter( 'revivepress/published_date_format', function () {
 ```
 </details>
 
-More answers are in the [FAQ](https://docs.wprevivepress.com/help/faq/?utm_source=github&utm_medium=readme) and [Troubleshooting](https://docs.wprevivepress.com/help/troubleshooting/?utm_source=github&utm_medium=readme).
+More answers are in the [FAQ](https://wprevivepress.com/docs/help/faq/?utm_source=github&utm_medium=readme) and [Troubleshooting](https://wprevivepress.com/docs/help/troubleshooting/?utm_source=github&utm_medium=readme).
 
 ## Support
 

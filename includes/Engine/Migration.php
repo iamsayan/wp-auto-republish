@@ -62,7 +62,8 @@ final class Migration {
             return;
         }
         \set_transient( 'rvp3_migrating', 1, 10 * MINUTE_IN_SECONDS );
-        ScheduleStore::install();
+        // The schedules table is in place: Coordinator::boot() ran
+        // ScheduleStore::maybe_upgrade() right before calling this.
         \as_schedule_single_action(
             Clock::now() + 5,
             Scheduler::HOOK_MIGRATE,
@@ -93,7 +94,8 @@ final class Migration {
         if ( 'ready' === \get_option( self::STATE_OPTION ) ) {
             return;
         }
-        ScheduleStore::install();
+        // No install() here: this runs from Action Scheduler, after
+        // Coordinator::boot() (init) ran ScheduleStore::maybe_upgrade().
         $cursor = \get_option( self::CURSOR_OPTION, array() );
         $cursor = ( is_array( $cursor ) ? $cursor : array() );
         $phases = array('schedules', 'configs', 'rules');

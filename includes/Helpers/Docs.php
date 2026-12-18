@@ -10,6 +10,8 @@
 
 namespace RevivePress\Helpers;
 
+
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -17,15 +19,17 @@ defined( 'ABSPATH' ) || exit;
  * docs domain is a one-line change.
  *
  * Paths are the docs site's page slugs, e.g. `rules/schedule/` for
- * https://docs.wprevivepress.com/rules/schedule/. Keep them in step with the
- * docs repository (see "Keeping the docs in sync" in AGENTS.md).
+ * https://wprevivepress.com/docs/rules/schedule/. Keep them in step with the
+ * docs in the website repository (see "Keeping the docs in sync" in AGENTS.md).
  */
 class Docs {
+
+	use Hooker;
 
 	/**
 	 * Docs site root, with a trailing slash.
 	 */
-	const BASE = 'https://docs.wprevivepress.com/';
+	const BASE = 'https://wprevivepress.com/docs/';
 
 	/**
 	 * Docs page for each social network, keyed by the network's settings key.
@@ -42,6 +46,7 @@ class Docs {
 		'bluesky'   => 'social-networks/bluesky/',
 		'telegram'  => 'social-networks/telegram/',
 		'discord'   => 'social-networks/discord/',
+		'google_business' => 'social-networks/google-business-profile/',
 	);
 
 	/**
@@ -77,7 +82,7 @@ class Docs {
 		 * @param string $path   Requested docs path.
 		 * @param string $source Screen the link is shown on.
 		 */
-		return (string) \apply_filters( 'revivepress/docs_url', $url, $path, $source ) . $fragment;
+		return (string) self::do_filter( 'docs_url', $url, $path, $source ) . $fragment;
 	}
 
 	/**

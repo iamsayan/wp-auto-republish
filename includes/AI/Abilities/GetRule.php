@@ -107,12 +107,7 @@ final class GetRule extends Ability {
 			foreach ( Helpers::select_posts( RuleStore::sanitize_config( $config ), $limit, (int) $rule['rule_id'] ) as $post_id ) {
 				$post = \get_post( $post_id );
 				if ( $post ) {
-					$candidates[] = array(
-						'id'        => (int) $post->ID,
-						'title'     => \html_entity_decode( \get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
-						'type'      => $post->post_type,
-						'published' => self::iso( $post->post_date_gmt ),
-					);
+					$candidates[] = self::post_summary( $post );
 				}
 			}
 

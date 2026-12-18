@@ -127,15 +127,21 @@ final class Helpers {
      * Dates
      * ------------------------------------------------------------------ */
     /**
-     * ISO 8601 (site timezone) for a UTC epoch; null for 0.
+     * ISO 8601 (site timezone) for a UTC epoch or a UTC MySQL datetime;
+     * null for empty input (0, '', the zero date).
      *
-     * @param int $epoch UTC epoch.
+     * @since 2.1.1 Also takes a UTC `Y-m-d H:i:s` (was Ability::iso()).
+     *
+     * @param string|int|null $utc UTC epoch or UTC `Y-m-d H:i:s`.
      *
      * @return string|null
      */
-    public static function iso( $epoch ) {
-        $epoch = (int) $epoch;
-        return ( $epoch > 0 ? \wp_date( DATE_ATOM, $epoch ) : null );
+    public static function iso( $utc ) {
+        if ( empty( $utc ) || '0000-00-00 00:00:00' === $utc ) {
+            return null;
+        }
+        $ts = ( \is_numeric( $utc ) ? (int) $utc : \strtotime( $utc . ' UTC' ) );
+        return ( $ts ? \wp_date( DATE_ATOM, $ts ) : null );
     }
 
     /**
@@ -499,6 +505,10 @@ final class Helpers {
                 'description' => 'one = republished post becomes the newest post; two = placed just after the current newest post.',
             );
         }
+        $properties['skip_unchanged'] = array(
+            'type'        => 'boolean',
+            'description' => 'Skip posts that were not edited since their last republish (rules with AI refresh on still pick them).',
+        );
         if ( $premium ) {
             $properties['post_statuses'] = array(
                 'type'        => 'array',
@@ -573,6 +583,16 @@ final class Helpers {
                     'type'                 => 'object',
                     'description'          => 'AI refresh applied to each post this rule republishes (uses the AI provider connected in Settings → Connectors; posts are republished unchanged if it is unavailable). Partial objects update only the given keys.',
                     'properties'           => array(
+                        'level'       => array(
+                            'type'        => 'string',
+                            'enum'        => array(
+                                'custom',
+                                'light',
+                                'standard',
+                                'deep'
+                            ),
+                            'description' => 'Preset of the parts: light = note only; standard = title, note, excerpt, meta; deep = standard plus facts with web_check. A preset overrides the part switches; custom keeps them.',
+                        ),
                         'title'       => array(
                             'type'        => 'boolean',
                             'description' => 'Give the post a fresh AI title.',
@@ -604,13 +624,36 @@ final class Helpers {
                             'type'        => 'boolean',
                             'description' => 'Rewrite sentences that look out of date (old years, "currently", prices, versions, statistics, superseded advice). Without review only confident rewrites that invent no facts are applied.',
                         ),
+                        'web_check'   => array(
+                            'type'        => 'boolean',
+                            'description' => 'With facts: let the AI search the web for current values and use a new value only when a source confirms it. Needs a model with web search.',
+                        ),
                         'meta'        => array(
                             'type'        => 'boolean',
                             'description' => 'Write a new meta description (max 155 characters) to the active SEO plugin (Yoast, Rank Math, SEOPress, All in One SEO); the excerpt when none is active.',
                         ),
                         'review'      => array(
                             'type'        => 'boolean',
-                            'description' => 'Apply no AI changes on republish: keep them for approval in RevivePress → AI → Review queue instead.',
+                            'description' => 'Apply no AI changes on republish: keep them for approval in RevivePress → AI Tools → Review queue instead.',
+                        ),
+                        'title_test'  => array(
+                            'type'        => 'boolean',
+                            'description' => 'With title on and review off: A/B test the previous title against the AI title (they take turns weekly), then keep the one with the better Search Console click-through rate, or more on-site views without Search Console. Not enough data keeps the AI title.',
+                        ),
+                        'test_days'   => array(
+                            'type'        => 'integer',
+                            'enum'        => array(14, 21, 28),
+                            'description' => 'Length of the title test in days.',
+                        ),
+                        'image'       => array(
+                            'type'        => 'string',
+                            'enum'        => array('off', 'generate', 'library'),
+                            'description' => 'Fresh featured image on refresh (not part of level; ignored with review): generate = the AI provider draws one from the title and excerpt (needs a provider that can create images; counts as one more refresh against daily_limit); library = a matching, recently unused media library image, no AI cost. Undo restores the previous image.',
+                        ),
+                        'image_style' => array(
+                            'type'        => 'string',
+                            'enum'        => array('photo', 'illustration', 'flat'),
+                            'description' => 'Style of a generated image.',
                         ),
                     ),
                     'additionalProperties' => false,
@@ -645,39 +688,60 @@ final class Helpers {
                 );
                 $properties['search'] = array(
                     'type'                 => 'object',
-                    'description'          => 'Search Console targeting (needs Search Console connected under RevivePress → Search & SEO): declining = posts whose clicks in the last 28 days dropped by at least `drop` % against the 28 days before; striking = posts at an average position between min_position and max_position with at least min_impressions impressions in the last 28 days (just off page one). Candidates are ordered by that signal; the rule\'s other filters still apply. Partial objects update only the given keys.',
+                    'description'          => 'Search Console targeting (needs Search Console connected under RevivePress → Search & SEO): declining = posts losing traffic, whose clicks in the last 28 days dropped by at least `drop` % against the same 28 days a year earlier or the 28 days before (impressions for posts with few clicks; needs 8 weeks of data); striking = posts at an average position between min_position and max_position with at least min_impressions impressions in the last 28 days (just off page one); seasonal = posts with a yearly traffic peak whose season starts within lead_days days (needs a year of data). Candidates are ordered by that signal; the rule\'s other filters still apply. Partial objects update only the given keys.',
                     'properties'           => array(
-                        'mode'            => array(
+                        'mode'             => array(
                             'type' => 'string',
-                            'enum' => array('off', 'declining', 'striking'),
+                            'enum' => array(
+                                'off',
+                                'declining',
+                                'striking',
+                                'seasonal'
+                            ),
                         ),
-                        'drop'            => array(
+                        'drop'             => array(
                             'type'        => 'integer',
                             'minimum'     => 1,
                             'maximum'     => 100,
-                            'description' => 'declining: minimum click drop in percent (default 30).',
+                            'description' => 'declining: minimum traffic drop in percent (default 30).',
                         ),
-                        'min_position'    => array(
+                        'lead_days'        => array(
+                            'type'        => 'integer',
+                            'minimum'     => 1,
+                            'maximum'     => 90,
+                            'description' => 'seasonal: days before the season starts to pick the post (default 21).',
+                        ),
+                        'min_position'     => array(
                             'type'        => 'number',
                             'minimum'     => 1,
                             'maximum'     => 100,
                             'description' => 'striking: best average position (default 8).',
                         ),
-                        'max_position'    => array(
+                        'max_position'     => array(
                             'type'        => 'number',
                             'minimum'     => 1,
                             'maximum'     => 100,
                             'description' => 'striking: worst average position (default 20).',
                         ),
-                        'min_impressions' => array(
+                        'min_impressions'  => array(
                             'type'        => 'integer',
                             'minimum'     => 0,
                             'maximum'     => 1000000,
                             'description' => 'striking: minimum impressions in the last 28 days (default 50).',
                         ),
-                        'fallback'        => array(
+                        'fallback'         => array(
                             'type'        => 'boolean',
                             'description' => 'When search data is unavailable, pick posts with the rule\'s normal ordering instead of none (default true).',
+                        ),
+                        'protect_top'      => array(
+                            'type'        => 'boolean',
+                            'description' => 'Never pick posts whose average position over the last 28 days is protect_position or better (any mode, including off; default false).',
+                        ),
+                        'protect_position' => array(
+                            'type'        => 'number',
+                            'minimum'     => 1,
+                            'maximum'     => 20,
+                            'description' => 'protect_top: worst average position still protected (default 3).',
                         ),
                     ),
                     'additionalProperties' => false,
@@ -732,7 +796,8 @@ final class Helpers {
             'mastodon',
             'bluesky',
             'telegram',
-            'discord'
+            'discord',
+            'google_business'
         );
         if ( \class_exists( \RevivePress\Core\Premium\Social\Accounts::class ) ) {
             $list = \array_keys( \RevivePress\Core\Premium\Social\Accounts::providers() );
@@ -836,7 +901,19 @@ final class Helpers {
         }
         if ( isset( $input['ai_refresh'] ) && \is_array( $input['ai_refresh'] ) ) {
             $current = ( isset( $config['ai_refresh'] ) && \is_array( $config['ai_refresh'] ) ? $config['ai_refresh'] : array() );
-            $config['ai_refresh'] = \array_merge( $current, $input['ai_refresh'] );
+            $changes = $input['ai_refresh'];
+            // Setting a part by hand leaves the level preset, as in the builder.
+            if ( !isset( $changes['level'] ) && \array_intersect_key( $changes, \array_flip( array(
+                'title',
+                'note',
+                'excerpt',
+                'meta',
+                'facts',
+                'web_check'
+            ) ) ) ) {
+                $changes['level'] = 'custom';
+            }
+            $config['ai_refresh'] = \array_merge( $current, $changes );
         }
         if ( isset( $input['ai_select'] ) && \is_array( $input['ai_select'] ) ) {
             $current = ( isset( $config['ai_select'] ) && \is_array( $config['ai_select'] ) ? $config['ai_select'] : array() );
@@ -852,6 +929,9 @@ final class Helpers {
         }
         if ( \array_key_exists( 'require_featured_image', $input ) ) {
             $config['thumbnail'] = ( $input['require_featured_image'] ? 'enable' : 'disable' );
+        }
+        if ( \array_key_exists( 'skip_unchanged', $input ) ) {
+            $config['unchanged'] = ( $input['skip_unchanged'] ? 'enable' : 'disable' );
         }
         if ( \array_key_exists( 'exclude_sticky', $input ) ) {
             $config['sticky'] = ( $input['exclude_sticky'] ? 'enable' : 'disable' );
@@ -910,26 +990,19 @@ final class Helpers {
         $count = \max( 1, \min( 50, (int) $count ) );
         $request = new \WP_REST_Request('POST', '/' . ScheduleRest::REST_NAMESPACE . '/schedule/preview');
         $request->set_param( 'config', $schedule );
-        $runs = function () use($count) {
-            return $count;
-        };
-        \add_filter( 'revivepress/preview/runs', $runs, PHP_INT_MAX );
-        try {
-            $response = ( new ScheduleRest() )->preview_schedule( $request );
-        } finally {
-            \remove_filter( 'revivepress/preview/runs', $runs, PHP_INT_MAX );
-        }
+        // Validity, summary and warnings come from the builder preview; the
+        // run times are computed here (as epochs, `$count` of them).
+        $response = ( new ScheduleRest() )->preview_schedule( $request );
         $data = ( $response instanceof \WP_REST_Response ? (array) $response->get_data() : array() );
         $config = Config::sanitize( $schedule );
         $now = Clock::now();
         $epochs = ( Config::is_enabled( $config ) ? Recurrence::preview( $config, $now, $count ) : array() );
         $valid = !empty( $data['valid'] );
         $warnings = ( isset( $data['warnings'] ) ? \array_values( (array) $data['warnings'] ) : array() );
-        // The builder preview does not flag a one-time run in the past; the
-        // engine would run it about a minute after saving.
+        // A one-time run in the past (the builder preview already warns that
+        // it would run right away once saved) is not an upcoming run.
         if ( !Config::is_recurring( $config ) && !empty( $epochs ) && $epochs[0] <= $now ) {
             $valid = false;
-            $warnings[] = \__( 'This one-time run is in the past: saving it would republish about a minute later. Pick a future date.', 'wp-auto-republish' );
             $epochs = array();
         }
         return array(
@@ -1033,6 +1106,7 @@ final class Helpers {
             'exclude_ids'       => $config['exclude_ids'],
             'randomness'        => (int) $config['randomness'],
             'post_position'     => $config['post_position'],
+            'skip_unchanged'    => 'enable' === $config['unchanged'],
         );
         if ( Support::is_premium() ) {
             $exclude_before = '';
@@ -1116,7 +1190,7 @@ final class Helpers {
         }
         $search = ( isset( $config['search'] ) && \is_array( $config['search'] ) ? $config['search'] : array() );
         if ( isset( $search['mode'] ) && 'declining' === $search['mode'] ) {
-            $parts[] = \sprintf( 'targeting posts whose Search Console clicks dropped %d%%+ (last 28 days)', (int) $search['drop'] );
+            $parts[] = \sprintf( 'targeting posts losing Search Console traffic (down %d%%+ in the last 28 days)', (int) $search['drop'] );
         } elseif ( isset( $search['mode'] ) && 'striking' === $search['mode'] ) {
             $parts[] = \sprintf(
                 'targeting posts ranking at positions %s-%s with %d+ impressions',
@@ -1124,6 +1198,8 @@ final class Helpers {
                 (float) $search['max_position'],
                 (int) $search['min_impressions']
             );
+        } elseif ( isset( $search['mode'] ) && 'seasonal' === $search['mode'] ) {
+            $parts[] = \sprintf( 'targeting seasonal posts %d days before their yearly peak', ( isset( $search['lead_days'] ) ? (int) $search['lead_days'] : 21 ) );
         }
         $woo = ( isset( $config['woo'] ) && \is_array( $config['woo'] ) ? $config['woo'] : array() );
         if ( !empty( $woo ) && RuleStore::woo_available() ) {
@@ -1176,8 +1252,8 @@ final class Helpers {
      */
     public static function source_info( $source ) {
         $source = (string) $source;
-        if ( 0 === \strpos( $source, 'rule:' ) ) {
-            $rule_id = (int) \substr( $source, 5 );
+        $rule_id = ScheduleStore::rule_id_from_source( $source );
+        if ( $rule_id > 0 ) {
             if ( !\array_key_exists( $rule_id, self::$rule_names ) ) {
                 $rule = RuleStore::get( $rule_id );
                 self::$rule_names[$rule_id] = ( $rule ? (string) $rule['name'] : null );

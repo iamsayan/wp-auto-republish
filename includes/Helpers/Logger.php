@@ -84,8 +84,8 @@ trait Logger {
             // scheduling source. Without it the log's rule filter matched
             // nothing, because no writer ever set the column.
             $rule_id = (int) $args['rule_id'];
-            if ( ! $rule_id && isset( $args['source'] ) && 0 === strpos( (string) $args['source'], 'rule:' ) ) {
-                $rule_id = (int) substr( (string) $args['source'], 5 );
+            if ( ! $rule_id && isset( $args['source'] ) ) {
+                $rule_id = \RevivePress\Engine\ScheduleStore::rule_id_from_source( $args['source'] );
             }
             if ( $rule_id > 0 ) {
                 $entry['rule_id'] = $rule_id;

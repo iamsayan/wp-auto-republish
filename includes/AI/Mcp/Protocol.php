@@ -239,7 +239,7 @@ final class Protocol {
 	 */
 	private function why_no_write() {
 		if ( ! Settings::get( 'mcp_allow_write' ) ) {
-			return \__( 'This tool changes the site, and changes by AI apps are turned off. A site administrator can turn on "Allow changes" under RevivePress → AI; then reconnect this app and grant write access.', 'wp-auto-republish' );
+			return \__( 'This tool changes the site, and changes by AI apps are turned off. A site administrator can turn on "Allow changes" under RevivePress → AI Tools; then reconnect this app and grant write access.', 'wp-auto-republish' );
 		}
 
 		return \__( 'This tool changes the site, but this connection was approved for read-only access. Disconnect and reconnect the app, and tick "Also allow changes" on the approval screen.', 'wp-auto-republish' );

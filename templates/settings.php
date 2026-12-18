@@ -53,7 +53,7 @@ $rvp_switch = function ( $key, $checked, $label = '' ) {
 };
 
 /**
- * Echo a multi-select (select2 is initialised by admin.js).
+ * Echo a multi-select (select2 is initialised by settings-page.js).
  *
  * @param string $key         Setting key.
  * @param array  $options     Value => label map.
@@ -71,32 +71,34 @@ $rvp_multi = function ( $key, array $options, $value, $placeholder ) {
 };
 
 /**
- * Echo a taxonomy-term multi-select (AJAX search via admin.js).
+ * Echo a taxonomy-term multi-select (every term pre-rendered; plain Select2
+ * through `.do-select2`, as on the Rules screen).
  *
- * When no taxonomy groups are available the saved values are still printed
- * as selected options so a save does not silently drop them.
+ * Saved values the groups do not list (deleted term, taxonomy no longer
+ * public) are still printed as selected options so a save does not
+ * silently drop them.
  *
  * @param string $key        Setting key.
  * @param mixed  $value      Selected term slugs.
  * @param array  $taxonomies Groups from ManagerCallbacks::get_taxonomies().
  */
 $rvp_tax = function ( $key, $value, array $taxonomies ) {
+	$rvp_selected = array_map( 'strval', (array) $value );
+	$rvp_rendered = array();
 	?>
-	<select name="wpar_plugin_settings[<?php echo esc_attr( $key ); ?>][]" id="rvp_<?php echo esc_attr( $key ); ?>" class="rvp-input rvp-taxonomies" multiple="multiple" data-placeholder="<?php esc_attr_e( 'Search taxonomies & terms…', 'wp-auto-republish' ); ?>">
-		<?php if ( ! empty( $taxonomies ) ) : ?>
-			<?php foreach ( $taxonomies as $group ) : ?>
-				<?php if ( empty( $group['categories'] ) ) { continue; } // No terms: skip the empty heading. ?>
-				<optgroup label="<?php echo esc_attr( $group['label'] ); ?>">
-					<?php foreach ( (array) ( $group['categories'] ?? array() ) as $cat_slug => $cat_name ) : ?>
-						<option value="<?php echo esc_attr( $cat_slug ); ?>" <?php selected( in_array( $cat_slug, (array) $value, true ) ); ?>><?php echo esc_html( $cat_name ); ?></option>
-					<?php endforeach; ?>
-				</optgroup>
-			<?php endforeach; ?>
-		<?php else : ?>
-			<?php foreach ( (array) $value as $taxonomy ) : ?>
-				<option value="<?php echo esc_attr( $taxonomy ); ?>" selected="selected"><?php echo esc_html( $taxonomy ); ?></option>
-			<?php endforeach; ?>
-		<?php endif; ?>
+	<select name="wpar_plugin_settings[<?php echo esc_attr( $key ); ?>][]" id="rvp_<?php echo esc_attr( $key ); ?>" class="rvp-input do-select2" multiple="multiple" data-placeholder="<?php esc_attr_e( 'Search taxonomies & terms…', 'wp-auto-republish' ); ?>">
+		<?php foreach ( $taxonomies as $group ) : ?>
+			<?php if ( empty( $group['categories'] ) ) { continue; } // No terms: skip the empty heading. ?>
+			<optgroup label="<?php echo esc_attr( $group['label'] ); ?>">
+				<?php foreach ( (array) $group['categories'] as $cat_slug => $cat_name ) : ?>
+					<?php $rvp_rendered[] = (string) $cat_slug; ?>
+					<option value="<?php echo esc_attr( $cat_slug ); ?>" <?php selected( in_array( (string) $cat_slug, $rvp_selected, true ) ); ?>><?php echo esc_html( $cat_name ); ?></option>
+				<?php endforeach; ?>
+			</optgroup>
+		<?php endforeach; ?>
+		<?php foreach ( array_diff( $rvp_selected, $rvp_rendered ) as $taxonomy ) : ?>
+			<option value="<?php echo esc_attr( $taxonomy ); ?>" selected="selected"><?php echo esc_html( $taxonomy ); ?></option>
+		<?php endforeach; ?>
 	</select>
 	<?php
 };
@@ -186,12 +188,14 @@ $rvp_toggle_row = function ( $key, $title, $desc, $modifiers = '', $checked = nu
  *     @type string $class Extra classes on the `.rvp-field` wrapper.
  *     @type string $for   Id the label points at.
  *     @type string $ctrl  Extra classes on the `.rvp-field__ctrl` column.
+ *     @type array  $when  Show the row only while these conditions pass
+ *                         (`data-rvp-when` list: [ ['n' => name, 'is' => 'a|b'] ]).
  * }
  */
 $rvp_field_open = function ( $title, $hint, array $args = array() ) {
-	$args = wp_parse_args( $args, array( 'class' => '', 'for' => '', 'ctrl' => '' ) );
+	$args = wp_parse_args( $args, array( 'class' => '', 'for' => '', 'ctrl' => '', 'when' => array() ) );
 	?>
-	<div class="rvp-field<?php echo $args['class'] ? ' ' . esc_attr( $args['class'] ) : ''; ?>">
+	<div class="rvp-field<?php echo $args['class'] ? ' ' . esc_attr( $args['class'] ) : ''; ?>"<?php echo $args['when'] ? " data-rvp-when='" . esc_attr( wp_json_encode( $args['when'] ) ) . "'" : ''; ?>>
 		<label class="rvp-field__label"<?php echo $args['for'] ? ' for="' . esc_attr( $args['for'] ) . '"' : ''; ?>>
 			<strong><?php echo esc_html( $title ); ?></strong>
 			<span><?php echo esc_html( $hint ); ?></span>
@@ -229,21 +233,30 @@ $rvp_multi_field = function ( $title, $hint, $key, array $options, $default, $pl
 
 /**
  * Echo a role multi-select row with a note that shows while no role is
- * picked. An empty role list falls back to Administrator (SettingsData::get_data()).
+ * picked. An empty list means everyone who can edit the post
+ * (HelperFunctions::role_setting()); the hidden empty field makes "no role"
+ * a saved value instead of a missing one.
  *
  * @param string $title Field title.
  * @param string $hint  Field hint.
  * @param string $key   Setting key.
  * @param array  $roles Role => label map.
  * @param string $note  What an empty list means here.
+ * @param string $extra Optional trusted HTML printed under the note.
  */
-$rvp_roles_field = function ( $title, $hint, $key, array $roles, $note ) use ( $mgr, $rvp_field_open, $rvp_field_close, $rvp_multi ) {
-	$value = (array) $mgr->get_data( $key, array( 'administrator' ) );
+$rvp_roles_field = function ( $title, $hint, $key, array $roles, $note, $extra = '' ) use ( $mgr, $rvp_field_open, $rvp_field_close, $rvp_multi ) {
+	$value = $mgr->role_setting( $key );
 	$rvp_field_open( $title, $hint, array( 'for' => 'rvp_' . $key ) );
-	$rvp_multi( $key, $roles, $value, __( 'Administrator only', 'wp-auto-republish' ) );
 	?>
-	<p class="rvp-field-note" data-rvp-roles-note="rvp_<?php echo esc_attr( $key ); ?>"<?php echo array_filter( (array) get_option( 'wpar_plugin_settings', array() )[ $key ] ?? array() ) ? ' hidden' : ''; ?>><span class="dashicons dashicons-groups" aria-hidden="true"></span><?php echo esc_html( $note ); ?></p>
+	<input type="hidden" name="wpar_plugin_settings[<?php echo esc_attr( $key ); ?>][]" value="" />
 	<?php
+	$rvp_multi( $key, $roles, $value, __( 'Everyone who can publish posts', 'wp-auto-republish' ) );
+	?>
+	<p class="rvp-field-note" data-rvp-roles-note="rvp_<?php echo esc_attr( $key ); ?>"<?php echo $value ? ' hidden' : ''; ?>><span class="dashicons dashicons-groups" aria-hidden="true"></span><?php echo esc_html( $note ); ?></p>
+	<?php
+	if ( '' !== $extra ) {
+		echo '<p class="m-0! text-xs! leading-[1.45]! text-ink-500!">' . $extra . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted markup escaped by the caller.
+	}
 	$rvp_field_close();
 };
 
@@ -329,13 +342,6 @@ $rvp_nav_items = array(
 		'lock'  => true,
 		'icon'  => '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>',
 	),
-	'notifications' => array(
-		'label' => __( 'Notifications', 'wp-auto-republish' ),
-		'hint'  => __( 'Author & admin email republish alerts', 'wp-auto-republish' ),
-		'tone'  => ' rvp-nav__icon--amber',
-		'lock'  => true,
-		'icon'  => '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
-	),
 	'social'        => array(
 		'label' => __( 'Social Sharing', 'wp-auto-republish' ),
 		'hint'  => __( 'Facebook, X, Bluesky, Mastodon, Telegram & more', 'wp-auto-republish' ),
@@ -343,9 +349,16 @@ $rvp_nav_items = array(
 		'lock'  => true,
 		'icon'  => '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>',
 	),
+	'emails'        => array(
+		'label' => __( 'Emails & Reports', 'wp-auto-republish' ),
+		'hint'  => __( 'Republish alerts, weekly & client reports, newsletter', 'wp-auto-republish' ),
+		'tone'  => ' rvp-nav__icon--amber',
+		'lock'  => true,
+		'icon'  => '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
+	),
 	'system'        => array(
 		'label' => __( 'System & Diagnostics', 'wp-auto-republish' ),
-		'hint'  => __( 'Event logs, i18n & PHP environment', 'wp-auto-republish' ),
+		'hint'  => __( 'Event logs, view counting, translations & uninstall', 'wp-auto-republish' ),
 		'tone'  => ' rvp-nav__icon--green',
 		'lock'  => false,
 		'icon'  => '<line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>',
@@ -404,11 +417,11 @@ $rvp_networks = array(
 		'label'         => __( 'X (Twitter)', 'wp-auto-republish' ),
 		'key'           => 'twitter_enable',
 		'learn'         => __( 'Connect an X/Twitter developer application and publish tweets for republished posts.', 'wp-auto-republish' ),
-		'content_label' => __( 'Post Content', 'wp-auto-republish' ),
-		'content_hint'  => __( 'Field replacing %post_content% tag.', 'wp-auto-republish' ),
+		'content_label' => __( 'Full Post Content', 'wp-auto-republish' ),
+		'content_hint'  => __( 'Which post field replaces the %post_content% tag.', 'wp-auto-republish' ),
 		'tpl_title'     => __( 'Tweet template', 'wp-auto-republish' ),
 		'tpl_hint'      => __( 'Must stay within standard character limits (280 chars):', 'wp-auto-republish' ),
-		'tpl_tags'      => array( '%post_title%', '%post_url%', '%hashtags%' ),
+		'tpl_tags'      => array( '%post_title%', '%post_url%', '%post_content%', '%hashtags%' ),
 		'tpl_default'   => \RevivePress\Helpers\Defaults::share_template( 'twitter' ),
 		'types_hint'    => __( 'Post types eligible for X auto-sharing.', 'wp-auto-republish' ),
 		'tax_hint'      => __( 'Tags added automatically to the tweet.', 'wp-auto-republish' ),
@@ -419,11 +432,11 @@ $rvp_networks = array(
 		'label'         => __( 'Pinterest', 'wp-auto-republish' ),
 		'key'           => 'pinterest_enable',
 		'learn'         => __( 'Connect your Pinterest account and pin newly revived posts directly to boards.', 'wp-auto-republish' ),
-		'content_label' => __( 'Post Content', 'wp-auto-republish' ),
-		'content_hint'  => __( 'Pin description source.', 'wp-auto-republish' ),
+		'content_label' => __( 'Full Post Content', 'wp-auto-republish' ),
+		'content_hint'  => __( 'Which post field replaces the %post_content% tag in the pin description.', 'wp-auto-republish' ),
 		'tpl_title'     => __( 'Pin template', 'wp-auto-republish' ),
 		'tpl_hint'      => __( 'Description format for newly created pins.', 'wp-auto-republish' ),
-		'tpl_tags'      => array( '%post_title%', '%post_url%', '%hashtags%' ),
+		'tpl_tags'      => array( '%post_title%', '%post_url%', '%post_content%', '%hashtags%' ),
 		'tpl_default'   => \RevivePress\Helpers\Defaults::share_template( 'pinterest' ),
 		'types_hint'    => __( 'Post types eligible for Pinterest pinning.', 'wp-auto-republish' ),
 		'tax_hint'      => __( 'Taxonomies parsed into pin hashtags.', 'wp-auto-republish' ),
@@ -555,6 +568,23 @@ $rvp_networks['discord'] = array_merge( $rvp_marks['discord'], array(
 	'utm_title'     => __( 'Discord campaign parameters', 'wp-auto-republish' ),
 	'utm_hint'      => __( 'Appended strictly to Discord shared links.', 'wp-auto-republish' ),
 ) );
+$rvp_networks['google_business'] = array_merge( $rvp_marks['google_business'], array(
+	'label'         => __( 'Google Business Profile', 'wp-auto-republish' ),
+	'key'           => 'google_business_enable',
+	// Short name for the network grid; the full name is its tooltip.
+	'tab_label'     => __( 'Google Business', 'wp-auto-republish' ),
+	'learn'         => __( 'Connect a Google Business Profile to post republished articles as updates with a Learn more button.', 'wp-auto-republish' ),
+	'content_label' => __( 'Full Post Content', 'wp-auto-republish' ),
+	'content_hint'  => __( 'Which post field replaces the %post_content% tag.', 'wp-auto-republish' ),
+	'tpl_title'     => __( 'Update template', 'wp-auto-republish' ),
+	'tpl_hint'      => __( 'Up to 1500 chars. The Learn more button already links to the post:', 'wp-auto-republish' ),
+	'tpl_tags'      => array( '%post_title%', '%post_url%', '%post_content%', '%hashtags%' ),
+	'tpl_default'   => \RevivePress\Helpers\Defaults::share_template( 'google_business' ),
+	'types_hint'    => __( 'Post types eligible for Business Profile updates.', 'wp-auto-republish' ),
+	'tax_hint'      => __( 'Terms from these taxonomies are transformed into hashtags (%hashtags%).', 'wp-auto-republish' ),
+	'utm_title'     => __( 'Business Profile campaign parameters', 'wp-auto-republish' ),
+	'utm_hint'      => __( 'Appended strictly to the Learn more link.', 'wp-auto-republish' ),
+) );
 
 // WooCommerce product tags: offered only while WooCommerce is active.
 $rvp_woo_active = class_exists( 'WooCommerce' ) && function_exists( 'wc_get_product' );
@@ -576,10 +606,22 @@ $rvp_caption_tones = array(
 	'professional' => __( 'Professional', 'wp-auto-republish' ),
 	'witty'        => __( 'Witty', 'wp-auto-republish' ),
 );
-$rvp_share_images = array(
-	'featured'         => __( 'Featured image', 'wp-auto-republish' ),
-	'card'             => __( 'Generated card', 'wp-auto-republish' ),
-	'featured_or_card' => __( 'Featured image, card when missing', 'wp-auto-republish' ),
+// Hint of each network's Image setting (Helpers\ShareImage).
+$rvp_image_cards = __( 'Cards use the style in “Image cards” below.', 'wp-auto-republish' );
+$rvp_image_hints = array(
+	'default'         => __( 'Image shared with the post.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'facebook'        => __( 'Picture of the link preview, which Facebook reads from the og:image tag.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'twitter'         => __( 'Attached to the post as a picture.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'pinterest'       => __( 'Pins need an image: posts without one are skipped.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'tumblr'          => __( 'Thumbnail of the link post.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'linkedin'        => __( 'Picture of an image post, or the thumbnail of the link preview.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'threads'         => __( 'Picture of a “Text with Image” post.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'instagram'       => __( 'Instagram posts need an image: a JPEG between portrait 4:5 and landscape 1.91:1, on a publicly reachable site so Instagram can download it. Posts without one are skipped and the reason is logged.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'mastodon'        => __( 'Attached to the status. With no image, your instance shows its own link preview card.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'bluesky'         => __( 'Thumbnail of the link card (up to 1 MB).', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'telegram'        => __( 'Sent as a photo with the text as its caption (up to 1024 characters). With no image, a text message with a link preview is sent.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'discord'         => __( 'Picture in the embed.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
+	'google_business' => __( 'Added to the update when it is a JPEG or PNG on a publicly reachable site; otherwise the update is posted without an image and the log says why.', 'wp-auto-republish' ) . ' ' . $rvp_image_cards,
 );
 $rvp_card_classes = class_exists( '\RevivePress\Core\Premium\Social\Cards' );
 $rvp_card_fonts   = $rvp_card_classes ? \RevivePress\Core\Premium\Social\Cards::fonts() : array();
@@ -628,7 +670,7 @@ $maintenance_tools = array(
 		'hint'    => __( 'Verifies table schemas and restores any missing plugin database tables.', 'wp-auto-republish' ),
 		'action'  => 'recreate_tables',
 		'button'  => __( 'Re-Create Tables', 'wp-auto-republish' ),
-		'type'    => 'blue',
+		'type'    => 'brand',
 		'level'   => 'safe',
 		'icon'    => 'dashicons-database-add',
 	),
@@ -638,7 +680,7 @@ $maintenance_tools = array(
 		'notice'  => __( 'This will remove and rebuild all scheduled republish events. Running jobs will be rescheduled according to their current configuration. Continue?', 'wp-auto-republish' ),
 		'action'  => 'regenerate_schedule',
 		'button'  => __( 'Re-Generate Schedules', 'wp-auto-republish' ),
-		'type'    => 'blue',
+		'type'    => 'brand',
 		'level'   => 'notice',
 		'show'    => $premium,
 		'icon'    => 'dashicons-update',
@@ -649,7 +691,7 @@ $maintenance_tools = array(
 		'notice'  => __( 'This will change post publish dates back to their original historical published dates across all posts. Continue?', 'wp-auto-republish' ),
 		'action'  => 'deschedule_posts',
 		'button'  => __( 'De-Schedule Posts', 'wp-auto-republish' ),
-		'type'    => 'red',
+		'type'    => 'danger',
 		'level'   => 'warning',
 		'icon'    => 'dashicons-undo',
 	),
@@ -659,7 +701,7 @@ $maintenance_tools = array(
 		'notice'  => __( 'This deletes all post meta and scheduled events created by RevivePress. Scheduled republishes will stop. Continue?', 'wp-auto-republish' ),
 		'action'  => 'remove_meta',
 		'button'  => __( 'Clear Post Metas & Events', 'wp-auto-republish' ),
-		'type'    => 'red',
+		'type'    => 'danger',
 		'level'   => 'danger',
 		'icon'    => 'dashicons-trash',
 	),
@@ -670,7 +712,7 @@ $maintenance_tools = array(
 		'action'  => 'remove_data',
 		'button'  => __( 'Reset to Factory Defaults', 'wp-auto-republish' ),
 		'reload'  => true,
-		'type'    => 'red',
+		'type'    => 'danger',
 		'level'   => 'danger',
 		'icon'    => 'dashicons-warning',
 	),
@@ -716,7 +758,7 @@ $rvp_pro_features = array(
 $rvp_locked = $premium ? '' : ' rvp-card--locked';
 ?>
 
-<div class="wrap rvp-wrap rvp-settings<?php echo $premium ? ' rvp-is-premium' : ''; ?>" data-reload="no">
+<div class="wrap rvp-wrap rvp-settings<?php echo $premium ? ' rvp-is-premium' : ''; ?>">
 
 	<!-- ================= PAGE HEAD ================= -->
 	<header class="rvp-page-head">
@@ -734,7 +776,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 					<?php endif; ?>
 				</div>
 				<p class="rvp-page-head__sub">
-					<?php esc_html_e( 'Configure frontend display, editor metaboxes, instant actions, notifications, social networks & maintenance tools.', 'wp-auto-republish' ); ?>
+					<?php esc_html_e( 'Configure frontend display, editor metaboxes, instant actions, social networks, emails & reports, and maintenance tools.', 'wp-auto-republish' ); ?>
 				</p>
 			</div>
 		</div>
@@ -857,7 +899,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 										<input type="text" id="rvp_date_time_format_display" name="wpar_plugin_settings[date_time_format_display]" class="rvp-input" value="<?php echo esc_attr( $date_format ); ?>" />
 										<div class="inline-flex self-start items-center gap-2 px-2.5 py-[5px] rounded-md bg-ink-25 border border-ink-200 text-xs">
 											<span class="text-ink-500 font-medium"><?php esc_html_e( 'Preview:', 'wp-auto-republish' ); ?></span>
-											<code id="rvp-date-preview" class="bg-white border border-ink-150 rounded px-[5px] py-0.5 text-[11px] text-ink-900 font-semibold"><?php echo esc_html( date_i18n( $date_format, current_time( 'timestamp' ) - ( 86400 * 30 ) ) ); ?></code>
+											<code id="rvp-date-preview" class="bg-white border border-ink-150 rounded px-[5px] py-0.5 text-[11px] text-ink-900 font-semibold"><?php echo esc_html( date_i18n( $date_format ) ); ?></code>
 										</div>
 									</div>
 								</div>
@@ -896,15 +938,26 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 
 					<!-- Card: Post Editor Controls -->
 					<section class="rvp-card<?php echo $rvp_locked; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static class. ?>" id="rvp-sec-editor">
-						<?php $rvp_card_head( 'indigo', '<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>', __( 'Post editor metabox', 'wp-auto-republish' ), __( 'Provides authors with a dedicated sidebar/metabox on the post edit screen to schedule one-off republish events and custom intervals.', 'wp-auto-republish' ), true ); ?>
+						<?php $rvp_card_head( 'indigo', '<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>', __( 'Post editor metabox', 'wp-auto-republish' ), __( 'Adds a “RevivePress” box below the content on the post edit screen, where authors schedule one-off republish dates and custom intervals for that post.', 'wp-auto-republish' ), true ); ?>
 
 						<div class="rvp-card__body">
-							<?php $rvp_toggle_row( 'enable_single_metabox', __( 'Enable single post republish metabox', 'wp-auto-republish' ), __( 'Renders the “RevivePress” configuration box directly inside the Block & Classic editors.', 'wp-auto-republish' ) ); ?>
+							<?php $rvp_toggle_row( 'enable_single_metabox', __( 'Enable single post republish metabox', 'wp-auto-republish' ), __( 'Shows the “RevivePress” box below the post content in the Block and Classic editors.', 'wp-auto-republish' ) ); ?>
 
 							<div class="rvp-subfields" data-rvp-when='[{"n":"wpar_plugin_settings[enable_single_metabox]","is":"1"}]'>
 								<?php
 								$rvp_multi_field( __( 'Allowed post types', 'wp-auto-republish' ), __( 'Select which post types should display the scheduling metabox.', 'wp-auto-republish' ), 'post_types_list_single', $post_types, array( 'post' ), $rvp_select_post_types );
-								$rvp_roles_field( __( 'Allowed user roles', 'wp-auto-republish' ), __( 'Restrict access to users who possess these roles.', 'wp-auto-republish' ), 'wpar_single_roles', $roles, __( 'No roles chosen: only administrators see the RevivePress box.', 'wp-auto-republish' ) );
+								$rvp_roles_field(
+									__( 'Allowed user roles', 'wp-auto-republish' ),
+									__( 'Only users with these roles see the RevivePress box. Leave empty for everyone who can publish posts.', 'wp-auto-republish' ),
+									'wpar_single_roles',
+									$roles,
+									__( 'No roles chosen: everyone who can publish posts sees the RevivePress box.', 'wp-auto-republish' ),
+									sprintf(
+										/* translators: %s: link to AI Tools → In the Editor. */
+										esc_html__( 'The RevivePress AI box has its own post types and roles in %s.', 'wp-auto-republish' ),
+										'<a href="' . esc_url( \RevivePress\AI\Admin\Page::url( 'writer' ) ) . '">' . esc_html__( 'AI Tools → In the Editor', 'wp-auto-republish' ) . '</a>'
+									)
+								);
 								?>
 							</div>
 						</div>
@@ -912,10 +965,10 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 
 					<!-- Card: Quick Actions -->
 					<section class="rvp-card<?php echo $rvp_locked; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static class. ?>" id="rvp-sec-actions">
-						<?php $rvp_card_head( 'green', '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>', __( 'One-click quick actions', 'wp-auto-republish' ), __( 'Trigger instant republish, cloning, rewrite & republish, or social sharing directly from post list rows.', 'wp-auto-republish' ), true ); ?>
+						<?php $rvp_card_head( 'green', '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>', __( 'One-click quick actions', 'wp-auto-republish' ), __( 'Trigger instant republish, cloning, rewrite & republish, or social sharing from post list rows or the post edit screen.', 'wp-auto-republish' ), true ); ?>
 
 						<div class="rvp-card__body">
-							<?php $rvp_toggle_row( 'wpar_enable_instant_republishing', __( 'Enable one-click instant action links', 'wp-auto-republish' ), __( 'Adds instant action buttons to WordPress post tables and editor header/sidebars.', 'wp-auto-republish' ) ); ?>
+							<?php $rvp_toggle_row( 'wpar_enable_instant_republishing', __( 'Enable one-click instant action links', 'wp-auto-republish' ), __( 'Adds action links to the rows of the posts list and, if chosen under Action link locations, a “RevivePress Actions” box in the post edit screen\'s sidebar.', 'wp-auto-republish' ) ); ?>
 
 							<div class="rvp-subfields" data-rvp-when='[{"n":"wpar_plugin_settings[wpar_enable_instant_republishing]","is":"1"}]'>
 								<?php
@@ -944,7 +997,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 									__( 'Select locations…', 'wp-auto-republish' )
 								);
 								$rvp_multi_field( __( 'Target post types', 'wp-auto-republish' ), __( 'Show quick action links on these post types.', 'wp-auto-republish' ), 'post_types_list_instant', $post_types, array( 'post' ), $rvp_select_post_types );
-								$rvp_roles_field( __( 'Allowed user roles', 'wp-auto-republish' ), __( 'User roles permitted to execute one-click actions.', 'wp-auto-republish' ), 'instant_roles', $roles, __( 'No roles chosen: only administrators can use the one-click actions.', 'wp-auto-republish' ) );
+								$rvp_roles_field( __( 'Allowed user roles', 'wp-auto-republish' ), __( 'Only users with these roles get the quick actions. Leave empty for everyone who can publish posts.', 'wp-auto-republish' ), 'instant_roles', $roles, __( 'No roles chosen: everyone who can publish posts can use the quick actions.', 'wp-auto-republish' ) );
 								?>
 							</div>
 						</div>
@@ -953,12 +1006,13 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 				</div><!-- /#tab-editor -->
 
 				<!-- ######################################################## -->
-				<!-- TAB 3: NOTIFICATIONS                                    -->
+				<!-- TAB 3: EMAILS & REPORTS (2.1.1: republish alerts, weekly  -->
+				<!-- report, monthly client report and newsletter digest)     -->
 				<!-- ######################################################## -->
-				<div class="rvp-tab-panel hidden flex-col gap-4 [&.is-active]:flex!" id="tab-notifications" role="tabpanel" aria-labelledby="rvp-tab-notifications" tabindex="0">
+				<div class="rvp-tab-panel hidden flex-col gap-4 [&.is-active]:flex!" id="tab-emails" role="tabpanel" aria-labelledby="rvp-tab-emails" tabindex="0">
 
 					<section class="rvp-card<?php echo $rvp_locked; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static class. ?>" id="rvp-sec-email">
-						<?php $rvp_card_head( 'amber', $rvp_nav_items['notifications']['icon'], __( 'Email notification alerts', 'wp-auto-republish' ), __( 'Automatically email authors and administrators whenever a post is revived by a schedule or instant action.', 'wp-auto-republish' ), true ); ?>
+						<?php $rvp_card_head( 'amber', $rvp_nav_items['emails']['icon'], __( 'Republish alerts', 'wp-auto-republish' ), __( 'Email authors and administrators each time a post is republished by a rule or an instant action.', 'wp-auto-republish' ), true ); ?>
 
 						<div class="rvp-card__body">
 							<?php $rvp_toggle_row( 'enable_email_notify', __( 'Enable email notifications', 'wp-auto-republish' ), __( 'Sends an automated notification message after each successful republish cycle.', 'wp-auto-republish' ) ); ?>
@@ -1013,7 +1067,38 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 						</div>
 					</section>
 
-				</div><!-- /#tab-notifications -->
+					<?php
+					// Weekly and monthly client report: their own options
+					// (rvp_insights, rvp_client_report), saved with this form by
+					// Core\Premium\Insights\SettingsCards. Locked previews on Free.
+					$rvp_reports_ui = $premium && class_exists( \RevivePress\Core\Premium\Insights\SettingsCards::class );
+					?>
+					<section class="rvp-card<?php echo $rvp_reports_ui ? '' : ' rvp-card--locked'; ?>" id="rvp-insights-report">
+						<?php $rvp_card_head( 'blue', '<path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path>', __( 'Weekly report', 'wp-auto-republish' ), __( 'A short summary of the week by email: posts republished, shares sent, views and your top posts.', 'wp-auto-republish' ), true ); ?>
+						<div class="rvp-card__body">
+							<?php if ( $rvp_reports_ui ) : ?>
+								<?php \RevivePress\Core\Premium\Insights\SettingsCards::render_weekly(); ?>
+							<?php else : ?>
+								<p class="m-0! text-[13px]! text-ink-500!"><?php esc_html_e( 'See every week what your republishes did for your traffic, without opening WordPress.', 'wp-auto-republish' ); ?></p>
+							<?php endif; ?>
+						</div>
+					</section>
+
+					<section class="rvp-card<?php echo $rvp_reports_ui ? '' : ' rvp-card--locked'; ?>" id="rvp-client-report">
+						<?php $rvp_card_head( 'green', $rvp_icon_doc, __( 'Monthly client report', 'wp-auto-republish' ), __( 'A branded monthly summary for your clients: what was revived, the traffic it brought, shares, search clicks, content health and what is coming up.', 'wp-auto-republish' ), true ); ?>
+						<div class="rvp-card__body">
+							<?php if ( $rvp_reports_ui ) : ?>
+								<?php \RevivePress\Core\Premium\Insights\ClientReportPage::render_card(); ?>
+							<?php else : ?>
+								<p class="m-0! text-[13px]! text-ink-500!"><?php esc_html_e( 'Email your clients a report with your logo and colors on the 1st of each month, or save it as a PDF.', 'wp-auto-republish' ); ?></p>
+							<?php endif; ?>
+						</div>
+					</section>
+
+					<?php // "From the archive" newsletter digest (three cards). ?>
+					<?php require __DIR__ . '/settings-newsletter.php'; ?>
+
+				</div><!-- /#tab-emails -->
 
 				<!-- ######################################################## -->
 				<!-- TAB 4: SOCIAL SHARING                                   -->
@@ -1046,12 +1131,26 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 							<?php
 							$rvp_toggle_row( 'social_track_clicks', __( 'Track share clicks', 'wp-auto-republish' ), __( 'Adds utm_source=<network>&utm_medium=social&utm_campaign=revivepress to shared links, unless the URL parameters for that network already set utm_source.', 'wp-auto-republish' ), 'rvp-row-toggle--bare', '0' !== $rvp_raw( 'social_track_clicks', '1' ) );
 
+							if ( class_exists( '\RevivePress\Core\Premium\Insights\ResultsPage' ) ) {
+								?>
+								<p class="m-0! text-xs! leading-[1.45]! text-ink-500!">
+									<?php
+									printf(
+										/* translators: %s: link to the "Where visitors came from" card of RevivePress → Results. */
+										esc_html__( 'The clicks are counted in %s (needs view counting on).', 'wp-auto-republish' ),
+										'<a href="' . esc_url( \RevivePress\Core\Premium\Insights\ResultsPage::url() . '#rvp-insights-social' ) . '">' . esc_html__( 'Results → Where visitors came from', 'wp-auto-republish' ) . '</a>'
+									);
+									?>
+								</p>
+								<?php
+							}
+
 							$rvp_field_open( __( 'Campaign parameters for all networks', 'wp-auto-republish' ), __( 'Automatically appended to all published URLs for Google Analytics & Matomo campaign tracking. %provider% becomes the network name, so Results can still count clicks per network.', 'wp-auto-republish' ), array( 'class' => 'rvp-field--top', 'for' => 'rvp_url_patameters', 'ctrl' => 'rvp-field__ctrl--stack gap-1.5!' ) );
 							?>
 								<div class="flex gap-1.5">
-									<button type="button" class="rvp-btn rvp-btn--sm rvp-preset-btn h-[26px] cursor-pointer rounded border border-ink-150 bg-ink-50 px-2 text-[11px] text-ink-600 hover:border-brand-700 hover:text-brand-700" data-insert="utm_source=%provider%&utm_medium=social&utm_campaign=auto-republish">+ <?php esc_html_e( 'Standard UTM preset', 'wp-auto-republish' ); ?></button>
+									<button type="button" class="rvp-btn rvp-btn--sm rvp-preset-btn h-[26px] cursor-pointer rounded border border-ink-150 bg-ink-50 px-2 text-[11px] text-ink-600 hover:border-brand-700 hover:text-brand-700" data-insert="utm_source=%provider%&utm_medium=social&utm_campaign=revivepress">+ <?php esc_html_e( 'Standard UTM preset', 'wp-auto-republish' ); ?></button>
 								</div>
-								<textarea name="wpar_plugin_settings[url_patameters]" id="rvp_url_patameters" rows="2" class="rvp-input" placeholder="utm_source=%provider%&utm_medium=social&utm_campaign=evergreen"><?php echo esc_textarea( $mgr->get_data( 'url_patameters' ) ); ?></textarea>
+								<textarea name="wpar_plugin_settings[url_patameters]" id="rvp_url_patameters" rows="2" class="rvp-input" placeholder="utm_source=%provider%&utm_medium=social&utm_campaign=revivepress"><?php echo esc_textarea( $mgr->get_data( 'url_patameters' ) ); ?></textarea>
 							<?php $rvp_field_close(); ?>
 						</div>
 					</section>
@@ -1072,7 +1171,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 										<span class="rvp-net-tab__icon" style="background-color: <?php echo esc_attr( $rvp_net['bg'] ); ?>; color: <?php echo esc_attr( $rvp_net['color'] ); ?>;">
 											<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="<?php echo esc_attr( $rvp_net['icon'] ); ?>" /></svg>
 										</span>
-										<span class="rvp-net-tab__label"><?php echo esc_html( $rvp_net['label'] ); ?></span>
+										<span class="rvp-net-tab__label"<?php echo isset( $rvp_net['tab_label'] ) ? ' title="' . esc_attr( $rvp_net['label'] ) . '"' : ''; ?>><?php echo esc_html( isset( $rvp_net['tab_label'] ) ? $rvp_net['tab_label'] : $rvp_net['label'] ); ?></span>
 										<span class="rvp-net-state<?php echo $rvp_net_on ? ' is-on' : ' is-off'; ?>" data-rvp-network-state data-rvp-key="wpar_plugin_settings[<?php echo esc_attr( $rvp_net['key'] ); ?>]" role="img" aria-label="<?php echo esc_attr( $rvp_net_state ); ?>" title="<?php echo esc_attr( $rvp_net_state ); ?>"></span>
 									</button>
 								<?php endforeach; ?>
@@ -1093,24 +1192,12 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 										<?php
 										// Network-specific fields come first; the shared rows follow.
 										if ( 'facebook' === $rvp_type ) {
-											$rvp_toggle_row( 'facebook_og_tag', __( 'Facebook Open Graph tags', 'wp-auto-republish' ), __( 'Outputs og:title and og:image tags in site head. Leave off if using Yoast, RankMath, or SEOPress.', 'wp-auto-republish' ), 'rvp-row-toggle--bare' );
 											$rvp_select_field(
 												__( 'Post type format', 'wp-auto-republish' ),
 												__( 'How the post appears on your Facebook page.', 'wp-auto-republish' ),
 												'facebook_post_as',
 												$rvp_post_as + array( 'link_status' => __( 'Post as Status with Link Card', 'wp-auto-republish' ) ),
 												'link_status'
-											);
-										} elseif ( 'twitter' === $rvp_type ) {
-											$rvp_select_field(
-												__( 'Attach featured image', 'wp-auto-republish' ),
-												__( 'Upload post thumbnail as a native media attachment to the tweet.', 'wp-auto-republish' ),
-												'twitter_thumbnail',
-												array(
-													'yes' => __( 'Yes — Attach Thumbnail Image', 'wp-auto-republish' ),
-													'no'  => __( 'No — Tweet Text & Link Only', 'wp-auto-republish' ),
-												),
-												'yes'
 											);
 										} elseif ( 'tumblr' === $rvp_type ) {
 											$rvp_select_field(
@@ -1126,9 +1213,9 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 										} elseif ( 'linkedin' === $rvp_type ) {
 											// Built by hand: the control column carries an extra note.
 											$rvp_field_open( __( 'Post type format', 'wp-auto-republish' ), __( 'How the update appears in your LinkedIn feed.', 'wp-auto-republish' ), array( 'for' => 'rvp_linkedin_post_as' ) );
-											$rvp_select( 'linkedin_post_as', $rvp_post_as + array( 'link_status' => __( 'Post as Status with Featured Image', 'wp-auto-republish' ) ), $mgr->get_data( 'linkedin_post_as', 'link_status' ), true );
+											$rvp_select( 'linkedin_post_as', $rvp_post_as + array( 'link_status' => __( 'Post as Status with Image', 'wp-auto-republish' ) ), $mgr->get_data( 'linkedin_post_as', 'link_status' ), true );
 											?>
-												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'Posts without a featured image fall back to the link preview automatically.', 'wp-auto-republish' ); ?></p>
+												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'Posts without an image fall back to the link preview automatically.', 'wp-auto-republish' ); ?></p>
 											<?php
 											$rvp_field_close();
 										}
@@ -1140,19 +1227,13 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 												array(
 													'link'  => __( 'Text with Link Preview', 'wp-auto-republish' ),
 													'text'  => __( 'Text Only', 'wp-auto-republish' ),
-													'image' => __( 'Text with Featured Image', 'wp-auto-republish' ),
+													'image' => __( 'Text with Image', 'wp-auto-republish' ),
 												),
 												$mgr->get_data( 'threads_post_as', 'link' ),
 												true
 											);
 											?>
-												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'Threads downloads images and link previews from your site, so both need a publicly reachable site. Without a usable featured image the post is shared as text.', 'wp-auto-republish' ); ?></p>
-											<?php
-											$rvp_field_close();
-										} elseif ( 'instagram' === $rvp_type ) {
-											$rvp_field_open( __( 'Image', 'wp-auto-republish' ), __( 'Instagram posts need an image.', 'wp-auto-republish' ) );
-											?>
-												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'The featured image is posted with the caption. It must be a JPEG between portrait 4:5 and landscape 1.91:1, and your site must be publicly reachable so Instagram can download it. Posts without one are skipped and the reason is logged.', 'wp-auto-republish' ); ?></p>
+												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'Threads downloads images and link previews from your site, so both need a publicly reachable site. Without a usable image the post is shared as text.', 'wp-auto-republish' ); ?></p>
 											<?php
 											$rvp_field_close();
 										}
@@ -1170,42 +1251,10 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 												),
 												'public'
 											);
-											$rvp_select_field(
-												__( 'Attach featured image', 'wp-auto-republish' ),
-												__( 'Upload the featured image with the status. Without it, your instance shows its own link preview card.', 'wp-auto-republish' ),
-												'mastodon_thumbnail',
-												array(
-													'no'  => __( 'No — Link Preview Card', 'wp-auto-republish' ),
-													'yes' => __( 'Yes — Attach Featured Image', 'wp-auto-republish' ),
-												),
-												'no'
-											);
-										} elseif ( 'bluesky' === $rvp_type ) {
-											$rvp_select_field(
-												__( 'Link card image', 'wp-auto-republish' ),
-												__( 'Use the featured image (up to 1 MB) as the link card thumbnail.', 'wp-auto-republish' ),
-												'bluesky_thumbnail',
-												array(
-													'yes' => __( 'Yes — Featured Image Thumbnail', 'wp-auto-republish' ),
-													'no'  => __( 'No — Text-only Link Card', 'wp-auto-republish' ),
-												),
-												'yes'
-											);
-										} elseif ( 'telegram' === $rvp_type ) {
-											$rvp_select_field(
-												__( 'Send as photo', 'wp-auto-republish' ),
-												__( 'Send the featured image with the text as its caption (1024 chars). Otherwise a text message with a link preview is sent.', 'wp-auto-republish' ),
-												'telegram_thumbnail',
-												array(
-													'yes' => __( 'Yes — Photo with Caption', 'wp-auto-republish' ),
-													'no'  => __( 'No — Text with Link Preview', 'wp-auto-republish' ),
-												),
-												'yes'
-											);
 										} elseif ( 'discord' === $rvp_type ) {
 											$rvp_select_field(
 												__( 'Rich embed', 'wp-auto-republish' ),
-												__( 'Add an embed with the title, summary and featured image under the message.', 'wp-auto-republish' ),
+												__( 'Add an embed with the title, summary and image under the message.', 'wp-auto-republish' ),
 												'discord_embed',
 												array(
 													'yes' => __( 'Yes — Message with Embed', 'wp-auto-republish' ),
@@ -1213,7 +1262,48 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 												),
 												'yes'
 											);
+										} elseif ( 'google_business' === $rvp_type ) {
+											$rvp_field_open( __( 'Update format', 'wp-auto-republish' ), __( 'Posted as a "What\'s new" update on the chosen location.', 'wp-auto-republish' ) );
+											?>
+												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!"><?php esc_html_e( 'The update gets a Learn more button that opens the post.', 'wp-auto-republish' ); ?></p>
+											<?php
+											$rvp_field_close();
 										}
+
+										// One Image setting per network (Helpers\ShareImage), shown
+										// only for the formats that carry an image.
+										$rvp_image_key  = $rvp_type . '_image';
+										$rvp_image_args = array( 'for' => 'rvp_' . $rvp_image_key );
+										$rvp_image_when = array(
+											'linkedin' => array( 'linkedin_post_as', 'link|link_status' ),
+											'threads'  => array( 'threads_post_as', 'image' ),
+											'tumblr'   => array( 'tumblr_posting_type', 'link' ),
+											'discord'  => array( 'discord_embed', 'yes' ),
+										);
+										if ( isset( $rvp_image_when[ $rvp_type ] ) ) {
+											$rvp_image_args['when'] = array(
+												array(
+													'n'  => 'wpar_plugin_settings[' . $rvp_image_when[ $rvp_type ][0] . ']',
+													'is' => $rvp_image_when[ $rvp_type ][1],
+												),
+											);
+										}
+										$rvp_field_open( __( 'Image', 'wp-auto-republish' ), $rvp_image_hints[ $rvp_type ] ?? $rvp_image_hints['default'], $rvp_image_args );
+										$rvp_select( $rvp_image_key, \RevivePress\Helpers\ShareImage::options( $rvp_type ), \RevivePress\Helpers\ShareImage::mode( $rvp_type ), true );
+										if ( 'facebook' === $rvp_type && class_exists( '\RevivePress\Core\Premium\Seo\Settings' ) ) {
+											?>
+												<p class="m-0! text-xs! leading-[1.45]! text-ink-500!">
+													<?php
+													printf(
+														/* translators: %s: link to the Search & SEO screen. */
+														esc_html__( 'Open Graph tags, which give the link preview its title and image, are set in %s.', 'wp-auto-republish' ),
+														'<a href="' . esc_url( admin_url( 'admin.php?page=' . \RevivePress\Core\Premium\Seo\Settings::SLUG . '#rvp-seo-indexnow' ) ) . '">' . esc_html__( 'Search & SEO', 'wp-auto-republish' ) . '</a>'
+													);
+													?>
+												</p>
+											<?php
+										}
+										$rvp_field_close();
 
 										$rvp_select_field(
 											__( 'Content source', 'wp-auto-republish' ),
@@ -1230,7 +1320,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 
 										$rvp_select_field(
 											__( 'Caption', 'wp-auto-republish' ),
-											__( 'Share text from the template, or a caption AI writes for this network when the share runs (within its length limit; the link is always added).', 'wp-auto-republish' ),
+											__( 'Share text from the template, or a caption AI writes for this network when the share runs (within its length limit; the link is added after it, except on Google Business Profile, where the Learn more button carries it).', 'wp-auto-republish' ),
 											$rvp_type . '_caption_mode',
 											$rvp_caption_modes,
 											'template'
@@ -1245,18 +1335,18 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 											<?php
 											$rvp_field_close();
 											?>
-											<p class="rvp-social-note"><?php esc_html_e( 'Uses the AI provider in Settings → Connectors. A caption is written once per post and network and reused for retries; failures are logged with the reason.', 'wp-auto-republish' ); ?></p>
+											<p class="rvp-social-note">
+												<?php
+												printf(
+													/* translators: 1: link to AI Tools → AI Provider, 2: link to AI Tools → Usage & Costs. */
+													esc_html__( 'Uses the provider and model chosen in %1$s and counts toward the limits in %2$s. A caption is written once per post and network and reused for retries; failures are logged with the reason.', 'wp-auto-republish' ),
+													'<a href="' . esc_url( \RevivePress\AI\Admin\Page::url( 'provider' ) ) . '">' . esc_html__( 'AI Tools → AI Provider', 'wp-auto-republish' ) . '</a>',
+													'<a href="' . esc_url( \RevivePress\AI\Admin\Page::url( 'usage' ) ) . '">' . esc_html__( 'AI Tools → Usage & Costs', 'wp-auto-republish' ) . '</a>'
+												);
+												?>
+											</p>
 										</div>
 										<?php
-										$rvp_select_field(
-											__( 'Share image', 'wp-auto-republish' ),
-											'facebook' === $rvp_type
-												? __( 'Image of the link card (og:image, needs Open Graph Tags on). Cards use the style in “Image Cards” below.', 'wp-auto-republish' )
-												: __( 'Image shared with the post. Cards use the style in “Image Cards” below.', 'wp-auto-republish' ),
-											$rvp_type . '_share_image',
-											$rvp_share_images,
-											'featured'
-										);
 
 										$rvp_multi_field( __( 'Target post types', 'wp-auto-republish' ), $rvp_net['types_hint'], $rvp_type . '_post_types_display', $post_types, array( 'post' ), $rvp_select_post_types );
 
@@ -1307,7 +1397,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 									endif;
 
 									// Setup guide of the other networks, from the provider itself.
-									$rvp_token_provider = ( $premium && in_array( $rvp_type, array( 'mastodon', 'bluesky', 'telegram', 'discord', 'facebook', 'twitter', 'pinterest', 'tumblr', 'linkedin' ), true ) && class_exists( '\RevivePress\Core\Premium\Social\Manager' ) ) ? \RevivePress\Core\Premium\Social\Manager::provider( $rvp_type ) : null;
+									$rvp_token_provider = ( $premium && in_array( $rvp_type, array( 'mastodon', 'bluesky', 'telegram', 'discord', 'facebook', 'twitter', 'pinterest', 'tumblr', 'linkedin', 'google_business' ), true ) && class_exists( '\RevivePress\Core\Premium\Social\Manager' ) ) ? \RevivePress\Core\Premium\Social\Manager::provider( $rvp_type ) : null;
 									if ( $rvp_token_provider && method_exists( $rvp_token_provider, 'setup_guide' ) ) {
 										$rvp_guide = (array) $rvp_token_provider->setup_guide();
 										/* translators: %s: network name. */
@@ -1391,7 +1481,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 												</button>
 											</div>
 											<div class="rvp-social-state mb-2 text-xs text-ink-500 empty:hidden" data-rvp-provider-message="<?php echo esc_attr( $rvp_type ); ?>" aria-live="polite"></div>
-											<?php do_action( 'revivepress/social/accounts/' . $rvp_type ); ?>
+											<?php $this->do_action( 'social/accounts/' . $rvp_type ); // Rendered inside Dashboard::render_settings_page(), which uses Hooker. ?>
 										</div>
 									<?php endif; ?>
 
@@ -1471,12 +1561,12 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 									$rvp_field_close();
 								};
 
-								$rvp_number( 'social_queue_interval', __( 'Run every (hours)', 'wp-auto-republish' ), __( 'Hours between two runs (at least 1).', 'wp-auto-republish' ), 24, 1, 720 );
-								$rvp_number( 'social_queue_posts', __( 'Posts per run', 'wp-auto-republish' ), __( 'How many posts each run shares (1–20).', 'wp-auto-republish' ), 1, 1, 20 );
-								$rvp_number( 'social_queue_min_age', __( 'Minimum post age (days)', 'wp-auto-republish' ), __( 'Only posts published at least this long ago.', 'wp-auto-republish' ), 30, 0, 3650 );
-								$rvp_number( 'social_queue_no_repeat', __( 'No-repeat window (days)', 'wp-auto-republish' ), __( 'A post shared (or queued) within this window is skipped.', 'wp-auto-republish' ), 30, 1, 3650 );
+								$rvp_number( 'social_queue_interval', __( 'Run every (hours)', 'wp-auto-republish' ), __( 'Hours between two runs (at least 1).', 'wp-auto-republish' ), (int) \RevivePress\Helpers\Defaults::get( 'social_queue_interval' ), 1, 720 );
+								$rvp_number( 'social_queue_posts', __( 'Posts per run', 'wp-auto-republish' ), __( 'How many posts each run shares (1–20).', 'wp-auto-republish' ), (int) \RevivePress\Helpers\Defaults::get( 'social_queue_posts' ), 1, 20 );
+								$rvp_number( 'social_queue_min_age', __( 'Minimum post age (days)', 'wp-auto-republish' ), __( 'Only posts published at least this long ago.', 'wp-auto-republish' ), (int) \RevivePress\Helpers\Defaults::get( 'social_queue_min_age' ), 0, 3650 );
+								$rvp_number( 'social_queue_no_repeat', __( 'No-repeat window (days)', 'wp-auto-republish' ), __( 'A post shared (or queued) within this window is skipped.', 'wp-auto-republish' ), (int) \RevivePress\Helpers\Defaults::get( 'social_queue_no_repeat' ), 1, 3650 );
 
-								$rvp_multi_field( __( 'Post types', 'wp-auto-republish' ), __( 'Post types the queue picks from.', 'wp-auto-republish' ), 'social_queue_post_types', $post_types, array( 'post' ), $rvp_select_post_types );
+								$rvp_multi_field( __( 'Post types', 'wp-auto-republish' ), __( 'Post types the queue picks from.', 'wp-auto-republish' ), 'social_queue_post_types', $post_types, (array) \RevivePress\Helpers\Defaults::get( 'social_queue_post_types' ), $rvp_select_post_types );
 								$rvp_multi_field( __( 'Only these categories', 'wp-auto-republish' ), __( 'Leave empty for every category.', 'wp-auto-republish' ), 'social_queue_cat_include', $rvp_queue_terms, array(), __( 'Any category', 'wp-auto-republish' ) );
 								$rvp_multi_field( __( 'Skip these categories', 'wp-auto-republish' ), __( 'Posts in these categories are never re-shared.', 'wp-auto-republish' ), 'social_queue_cat_exclude', $rvp_queue_terms, array(), __( 'None', 'wp-auto-republish' ) );
 
@@ -1546,7 +1636,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 							// (get_data() would treat '0' as empty and fall back to the default).
 							$rvp_log_settings = get_option( 'wpar_plugin_settings', array() );
 							$rvp_logging_on   = ! is_array( $rvp_log_settings ) || ! isset( $rvp_log_settings['enable_logging'] ) || (bool) $rvp_log_settings['enable_logging'];
-							$rvp_toggle_row( 'enable_logging', __( 'Enable event logging', 'wp-auto-republish' ), __( 'Stores audit records for troubleshooting and analytics review on the Logs page.', 'wp-auto-republish' ), 'rvp-row-toggle--bare rvp-premium-row', $premium && $rvp_logging_on );
+							$rvp_toggle_row( 'enable_logging', __( 'Enable event logging', 'wp-auto-republish' ), __( 'Stores audit records for troubleshooting and analytics review on the Event Logs screen.', 'wp-auto-republish' ), 'rvp-row-toggle--bare rvp-premium-row', $premium && $rvp_logging_on );
 
 							$rvp_select_field(
 								__( 'Automatic log pruning & retention', 'wp-auto-republish' ),
@@ -1569,6 +1659,20 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 						</div>
 					</section>
 
+					<!-- Data & tracking: view counting (option rvp_insights, saved with
+					     this form by Core\Premium\Insights\SettingsCards). -->
+					<?php $rvp_tracking_ui = $premium && class_exists( \RevivePress\Core\Premium\Insights\SettingsCards::class ); ?>
+					<section class="rvp-card<?php echo $rvp_tracking_ui ? '' : ' rvp-card--locked'; ?>" id="rvp-sec-tracking">
+						<?php $rvp_card_head( 'amber', '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>', __( 'Data & tracking', 'wp-auto-republish' ), __( 'How RevivePress counts post views, and how long it keeps them. Results, Content Health and the best times to republish use these counts.', 'wp-auto-republish' ), true ); ?>
+						<div class="rvp-card__body">
+							<?php if ( $rvp_tracking_ui ) : ?>
+								<?php \RevivePress\Core\Premium\Insights\SettingsCards::render_tracking(); ?>
+							<?php else : ?>
+								<p class="m-0! text-[13px]! text-ink-500!"><?php esc_html_e( 'Count post views without cookies or IP addresses, to see what each republish did for your traffic.', 'wp-auto-republish' ); ?></p>
+							<?php endif; ?>
+						</div>
+					</section>
+
 					<!-- Advanced / Lifecycle -->
 					<section class="rvp-card" id="rvp-sec-advanced">
 						<?php $rvp_card_head( '', '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>', __( 'Lifecycle & compatibility', 'wp-auto-republish' ), __( 'Multilingual sync options and uninstall data retention policies.', 'wp-auto-republish' ) ); ?>
@@ -1576,7 +1680,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 						<div class="rvp-card__body">
 							<?php
 							if ( $has_i18n ) {
-								$rvp_toggle_row( 'enable_republish_translated', __( 'Synchronize translated posts (WPML / Polylang)', 'wp-auto-republish' ), __( 'Whenever a post is revived, simultaneously update its language translations so translated versions remain synchronized.', 'wp-auto-republish' ), 'rvp-premium-row' );
+								$rvp_toggle_row( 'enable_republish_translated', __( 'Republish translations together (WPML / Polylang)', 'wp-auto-republish' ), __( 'When RevivePress republishes a post, its published translations get the same new date in the same run, and rules do not pick them again on their own. Undoing the republish undoes them too. With Premium, the rule\'s AI refresh also updates each translation in its own language.', 'wp-auto-republish' ) );
 							}
 							$rvp_toggle_row( 'wpar_remove_plugin_data', __( 'Erase all plugin data on uninstall', 'wp-auto-republish' ), __( 'Deletes all plugin options, schedules, and custom log database tables when RevivePress is uninstalled from the Plugins screen.', 'wp-auto-republish' ), 'rvp-row-toggle--danger' );
 							?>
@@ -1600,7 +1704,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 									$tool = wp_parse_args( $tool, array(
 										'show'   => true,
 										'reload' => false,
-										'type'   => 'red',
+										'type'   => 'danger',
 										'button' => $tool['heading'],
 										'notice' => '',
 										'level'  => 'notice',
@@ -1609,7 +1713,8 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 									if ( ! $tool['show'] ) {
 										continue;
 									}
-									$btn_class = 'red' === $tool['type'] ? ' rvp-btn--danger' : ( 'blue' === $tool['type'] ? ' rvp-btn--action' : '' );
+									// Tone (danger / brand) as the confirm dialog's tone and the button style.
+									$btn_class = 'danger' === $tool['type'] ? ' rvp-btn--danger' : ' rvp-btn--action';
 									?>
 									<div class="rvp-tool-card rvp-tool-card--<?php echo esc_attr( $tool['level'] ); ?>">
 										<div class="rvp-tool-card__head">

@@ -24,6 +24,7 @@ use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Engine\Schedule\Config;
 use RevivePress\Engine\Schedule\Manager;
 use RevivePress\Helpers\HelperFunctions;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,6 +32,8 @@ defined( 'ABSPATH' ) || exit;
  * Global to rule migration class.
  */
 final class GlobalToRule {
+
+	use Hooker;
 
 	use HelperFunctions;
 
@@ -151,7 +154,7 @@ final class GlobalToRule {
 			 *
 			 * @param int $rule_id Seeded rule ID.
 			 */
-			\do_action( 'revivepress/global_unified', (int) $rule_id );
+			self::do_action( 'global_unified', (int) $rule_id );
 
 			return (int) $rule_id;
 		} finally {
@@ -282,8 +285,8 @@ final class GlobalToRule {
 			'sticky'            => $this->is_enabled( 'ignore_sticky_posts' ) ? 'enable' : 'disable',
 			'number_posts'      => $number_posts,
 			'daily_cap'         => (int) $this->get_data( 'number_of_posts_day', 0 ),
-			'include_ids'       => $this->filter_post_ids( $this->get_data( 'force_include', '' ) ),
-			'exclude_ids'       => $this->filter_post_ids( $this->get_data( 'wpar_override_category_tag', '' ) ),
+			'include_ids'       => array_values( wp_parse_id_list( $this->get_data( 'force_include', '' ) ) ),
+			'exclude_ids'       => array_values( wp_parse_id_list( $this->get_data( 'wpar_override_category_tag', '' ) ) ),
 			'schedule'          => array(
 				'mode'         => 'recurring',
 				'repeats'      => 'daily',

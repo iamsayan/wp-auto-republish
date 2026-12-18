@@ -118,16 +118,6 @@ abstract class Ability {
 	}
 
 	/**
-	 * Whether the ability needs the premium build. Premium abilities are
-	 * not registered at all on the free build.
-	 *
-	 * @return bool
-	 */
-	public function is_premium() {
-		return false;
-	}
-
-	/**
 	 * Whether the ability needs a connected AI provider (Settings →
 	 * Connectors). Such abilities are left out entirely while no provider can
 	 * generate text, so AI apps and the Assistant never see a tool that can
@@ -271,24 +261,6 @@ abstract class Ability {
 	}
 
 	/**
-	 * Format a UTC MySQL datetime (or timestamp) as ISO 8601 in the site
-	 * timezone; empty input gives null.
-	 *
-	 * @param string|int|null $utc UTC `Y-m-d H:i:s` or Unix timestamp.
-	 *
-	 * @return string|null
-	 */
-	protected static function iso( $utc ) {
-		if ( empty( $utc ) || '0000-00-00 00:00:00' === $utc ) {
-			return null;
-		}
-
-		$ts = \is_numeric( $utc ) ? (int) $utc : \strtotime( $utc . ' UTC' );
-
-		return $ts ? \wp_date( DATE_ATOM, $ts ) : null;
-	}
-
-	/**
 	 * Compact post summary shared by every post-returning ability.
 	 *
 	 * @param \WP_Post $post Post.
@@ -301,8 +273,8 @@ abstract class Ability {
 			'title'       => \html_entity_decode( \get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
 			'type'        => $post->post_type,
 			'status'      => $post->post_status,
-			'published'   => self::iso( $post->post_date_gmt ),
-			'modified'    => self::iso( $post->post_modified_gmt ),
+			'published'   => Helpers::iso( $post->post_date_gmt ),
+			'modified'    => Helpers::iso( $post->post_modified_gmt ),
 			'url'         => \get_permalink( $post ),
 			'edit_url'    => \get_edit_post_link( $post->ID, 'raw' ),
 		);

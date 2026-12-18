@@ -1,0 +1,51 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 2,
+	"name": "revivepress/archive",
+	"title": "From the archive",
+	"category": "widgets",
+	"icon": "backup",
+	"description": "Shows posts RevivePress republished recently, so readers notice your refreshed content.",
+	"keywords": [ "republished", "revived", "recent posts", "archive" ],
+	"textdomain": "wp-auto-republish",
+	"attributes": {
+		"count": {
+			"type": "number",
+			"default": 5
+		},
+		"postTypes": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"default": [ "post" ]
+		},
+		"showOriginal": {
+			"type": "boolean",
+			"default": true
+		},
+		"showUpdated": {
+			"type": "boolean",
+			"default": true
+		},
+		"showThumbnail": {
+			"type": "boolean",
+			"default": false
+		},
+		"showExcerpt": {
+			"type": "boolean",
+			"default": false
+		},
+		"layout": {
+			"type": "string",
+			"enum": [ "list", "grid" ],
+			"default": "list"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "revivepress-archive-block",
+	"editorStyle": "revivepress-archive"
+}

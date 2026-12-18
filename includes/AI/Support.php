@@ -16,11 +16,13 @@
  */
 namespace RevivePress\AI;
 
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 /**
  * Static capability checks shared by every AI component.
  */
 final class Support {
+    use Hooker;
     /**
      * REST namespace shared by all AI routes.
      */
@@ -359,7 +361,7 @@ final class Support {
      * @return string
      */
     public static function manage_capability() {
-        return (string) \apply_filters( 'revivepress/manage_options_capability', 'manage_options' );
+        return (string) self::do_filter( 'manage_options_capability', 'manage_options' );
     }
 
 }

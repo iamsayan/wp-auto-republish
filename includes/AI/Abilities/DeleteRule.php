@@ -11,6 +11,7 @@
 namespace RevivePress\AI\Abilities;
 
 use RevivePress\Core\Rules\RuleStore;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Delete rule.
  */
 final class DeleteRule extends Ability {
+
+	use Hooker;
 
 	/**
 	 * Slug.
@@ -104,7 +107,7 @@ final class DeleteRule extends Ability {
 
 		// Same hook as the Rules page: RuleEngine disarms and drops the
 		// rule's schedule row before the rule itself goes.
-		\do_action( 'revivepress/rule_deleted', $rule_id );
+		$this->do_action( 'rule_deleted', $rule_id );
 		RuleStore::delete( $rule_id );
 
 		return array(

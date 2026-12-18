@@ -40,6 +40,12 @@ class SiteCache {
                 20,
                 0
             );
+            $this->action(
+                'revivepress/restored',
+                'purge_site_cache',
+                20,
+                0
+            );
         }
     }
 
@@ -49,24 +55,17 @@ class SiteCache {
      * The purge runs at shutdown: one Action Scheduler request republishes
      * many posts, and purging right after the first one (then skipping the
      * rest) left every later republish of the batch cached with its old date.
+     * WordPress keeps one copy of an identical callback and fires shutdown
+     * once, so the flush runs once however many posts the batch republishes.
      */
     public function purge_site_cache() {
-        if ( !\has_action( 'shutdown', array($this, 'flush_caches') ) ) {
-            \add_action( 'shutdown', array($this, 'flush_caches') );
-        }
+        $this->action( 'shutdown', 'flush_caches' );
     }
 
     /**
-     * Flush the object cache and every supported page cache (once per request).
+     * Flush the object cache and every supported page cache.
      */
     public function flush_caches() {
-        // One flush clears every cached page, so a batch that republishes many
-        // posts must not flush once per post in the same request.
-        static $done = false;
-        if ( $done ) {
-            return;
-        }
-        $done = true;
         // WordPress default cache
         if ( function_exists( 'wp_cache_flush' ) ) {
             wp_cache_flush();

@@ -42,7 +42,7 @@
   },
   "scripts": {
     "pot": [
-      "@php -d 'error_reporting=E_ALL & ~E_DEPRECATED' bin/wp-cli.phar i18n make-pot . languages/wp-auto-republish.pot --domain=wp-auto-republish --exclude=node_modules,build,vendor,bin,tests,assets"
+      "if [ -f bin/wp-cli.phar ]; then php -d 'error_reporting=E_ALL & ~E_DEPRECATED' bin/wp-cli.phar i18n make-pot . languages/wp-auto-republish.pot --domain=wp-auto-republish --exclude=node_modules,build,vendor,bin,tests,assets; else echo 'Skipped the POT file: bin/wp-cli.phar is missing. Save https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar as bin/wp-cli.phar to build it.'; fi"
     ],
     "build": [
       "composer dump-autoload --no-dev",

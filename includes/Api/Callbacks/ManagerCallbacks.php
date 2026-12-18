@@ -15,6 +15,7 @@ namespace RevivePress\Api\Callbacks;
 
 use RevivePress\Helpers\HelperFunctions;
 use RevivePress\Helpers\Hooker;
+use RevivePress\Helpers\Defaults;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -133,24 +134,34 @@ class ManagerCallbacks
 		}
 		\array_push( $selects, 'mastodon_visibility', 'mastodon_thumbnail', 'bluesky_thumbnail', 'telegram_thumbnail', 'discord_embed' );
 
+		// Google Business Profile (2.1.1).
+		\array_push( $checkboxes, 'google_business_enable' );
+		\array_push( $selects, 'google_business_content_source' );
+		\array_push( $textareas, 'google_business_template', 'google_business_url_patameters' );
+		\array_push( $key_lists, 'google_business_post_types_display' );
+		\array_push( $text_lists, 'google_business_social_taxonomy' );
+
 		// Premium social extras (2.2): AI captions, image cards, click
 		// tracking and the evergreen re-share queue. Values are checked
 		// against their allowed set, not just key-sanitized.
-		$networks = array( 'facebook', 'twitter', 'pinterest', 'tumblr', 'linkedin', 'threads', 'instagram', 'mastodon', 'bluesky', 'telegram', 'discord' );
+		$networks = array( 'facebook', 'twitter', 'pinterest', 'tumblr', 'linkedin', 'threads', 'instagram', 'mastodon', 'bluesky', 'telegram', 'discord', 'google_business' );
 		$choices  = array(
 			'social_queue_order' => array( 'oldest_shared', 'random', 'top_views' ),
 		);
 		$ranges   = array(
-			'social_queue_interval'  => array( 1, 720, 24 ),
-			'social_queue_posts'     => array( 1, 20, 1 ),
-			'social_queue_min_age'   => array( 0, 3650, 30 ),
-			'social_queue_no_repeat' => array( 1, 3650, 30 ),
+			'social_queue_interval'  => array( 1, 720, (int) Defaults::get( 'social_queue_interval' ) ),
+			'social_queue_posts'     => array( 1, 20, (int) Defaults::get( 'social_queue_posts' ) ),
+			'social_queue_min_age'   => array( 0, 3650, (int) Defaults::get( 'social_queue_min_age' ) ),
+			'social_queue_no_repeat' => array( 1, 3650, (int) Defaults::get( 'social_queue_no_repeat' ) ),
 		);
 
 		foreach ( $networks as $network ) {
 			$choices[ $network . '_caption_mode' ] = array( 'template', 'ai', 'ai_fallback' );
 			$choices[ $network . '_caption_tone' ] = array( 'neutral', 'friendly', 'professional', 'witty' );
 			$choices[ $network . '_share_image' ]  = array( 'featured', 'card', 'featured_or_card' );
+			// The one Image setting (2.1.1). Values a network does not offer
+			// are ignored when read (Helpers\ShareImage::mode()).
+			$choices[ $network . '_image' ]        = \RevivePress\Helpers\ShareImage::VALUES;
 			$ranges[ $network . '_caption_hashtags' ] = array( 0, 10, 2 );
 		}
 
@@ -158,8 +169,23 @@ class ManagerCallbacks
 		\array_push( $key_lists, 'social_queue_networks', 'social_queue_post_types' );
 		\array_push( $id_lists, 'social_queue_cat_include', 'social_queue_cat_exclude' );
 
+		// Newsletter digest (2.1.1). API keys are not settings: they are
+		// saved apart by Core\Premium\Digest\Digest::on_save().
+		$choices['digest_provider']  = array( 'email', 'mailchimp', 'kit', 'brevo' );
+		$choices['digest_mode']      = array( 'draft', 'send' );
+		$choices['digest_frequency'] = array( 'weekly', 'monthly' );
+		$ranges['digest_weekday']    = array( 0, 6, 1 );
+		$ranges['digest_monthday']   = array( 1, 28, 1 );
+		$ranges['digest_count']      = array( 1, 20, 6 );
+		$times['digest_time']        = '09:00';
+		\array_push( $checkboxes, 'digest_enable' );
+		\array_push( $texts, 'digest_subject', 'digest_from_name', 'digest_from_email', 'digest_mailchimp_list', 'digest_brevo_list' );
+		\array_push( $textareas, 'digest_intro' );
+		\array_push( $key_lists, 'digest_post_types' );
+		\array_push( $email_lists, 'digest_recipients' );
+
 		$extras = array(
-			'flag'   => array( 'social_track_clicks' ),
+			'flag'   => array( 'social_track_clicks', 'digest_thumbnails' ),
 			'choice' => \array_keys( $choices ),
 			'range'  => \array_keys( $ranges ),
 			'color'  => array( 'social_card_background', 'social_card_text' ),
@@ -242,7 +268,11 @@ class ManagerCallbacks
 					break;
 
 				case 'text':
-					$sanitized[ $key ] = sanitize_text_field( $value );
+					// sanitize_text_field() deletes every "%XX" hex pair, which
+					// turned the digest subject's %date% tag into "te%": shield
+					// the percent signs as the textarea case does.
+					$shield            = "\u{E000}";
+					$sanitized[ $key ] = str_replace( $shield, '%', sanitize_text_field( str_replace( array( $shield, '%' ), array( '', $shield ), (string) $value ) ) );
 					// The banner prefix is printed straight before the date
 					// (RepublishInfo), so the trailing space of the default
 					// "Originally posted on " is part of the value; trimming
@@ -338,6 +368,9 @@ class ManagerCallbacks
 			// Read by Engine\Runner/StrategyUpdate and mapped by GlobalToRule;
 			// no Settings field renders them, so they must survive every save.
 			'wpar_republish_post_position',
+			// Open Graph tags: set on Search & SEO since 2.1.1 (Seo\Page),
+			// still stored here and read by the Facebook provider.
+			'facebook_og_tag',
 		);
 		$stored    = \get_option( 'wpar_plugin_settings', array() );
 		$stored    = is_array( $stored ) ? $stored : array();
@@ -354,6 +387,18 @@ class ManagerCallbacks
 			}
 		}
 
+		// The newsletter digest card renders its fields only with an active
+		// Premium licence (templates/settings-newsletter.php). Without it,
+		// none are posted: keep the stored ones, so a lapsed licence and one
+		// unrelated save do not reset the digest.
+		if ( ! isset( $_POST['rvp_digest_present'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php verified the nonce; this only reads a marker.
+			foreach ( (array) $stored as $key => $value ) {
+				if ( 0 === strpos( (string) $key, 'digest_' ) && ! isset( $sanitized[ $key ] ) ) {
+					$sanitized[ $key ] = $value;
+				}
+			}
+		}
+
 		// Event logging is premium-only: the writer (Core\Premium\LogStore),
 		// the retention sweep and the Logs screen all ship only in the premium
 		// build. Free saves are forced back to "off" so a crafted POST cannot
@@ -362,24 +407,13 @@ class ManagerCallbacks
 		// Gated on the class being present rather than on the licence, to match
 		// the rest of the logging path — the file's presence is the
 		// entitlement, and a free build has no writer to switch on.
-		$gated = array(
-			'enable_logging'       => '',
-			'log_history_duration' => 'unlimited',
-		);
-
 		if ( class_exists( \RevivePress\Core\Premium\LogStore::class ) ) {
-			$gated = array_intersect_key( $sanitized, $gated );
-		}
-
-		$sanitized = array_merge( $sanitized, $gated );
-		unset( $sanitized['enable_logging'] );
-
-		if ( ! empty( $gated['enable_logging'] ) ) {
-			$sanitized['enable_logging'] = '1';
-		} elseif ( class_exists( \RevivePress\Core\Premium\LogStore::class ) ) {
 			// LogStore treats a missing key as "on" (the activation default),
 			// so switching logging off has to be stored explicitly.
-			$sanitized['enable_logging'] = '0';
+			$sanitized['enable_logging'] = ! empty( $sanitized['enable_logging'] ) ? '1' : '0';
+		} else {
+			unset( $sanitized['enable_logging'] );
+			$sanitized['log_history_duration'] = 'unlimited';
 		}
 
 		return $sanitized;

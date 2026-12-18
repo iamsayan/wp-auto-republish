@@ -32,12 +32,16 @@
 
 namespace RevivePress\AI\Mcp\OAuth;
 
+
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Table-backed credential store.
  */
 final class Store {
+
+	use Hooker;
 
 	/**
 	 * Table name without the site prefix.
@@ -217,7 +221,7 @@ final class Store {
 		 *
 		 * @param int $max Default 100.
 		 */
-		return \max( 1, (int) \apply_filters( 'revivepress/mcp/oauth_max_clients', 100 ) );
+		return \max( 1, (int) self::do_filter( 'mcp/oauth_max_clients', 100 ) );
 	}
 
 	/**

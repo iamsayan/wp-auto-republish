@@ -12,6 +12,7 @@ namespace RevivePress\AI\Admin;
 
 use RevivePress\AI\Settings;
 use RevivePress\Helpers\HelperFunctions;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * filter, each deciding whether it applies. The box shows only when a tab is
  * left; with a single tab there is no tab bar.
  *
- * Who sees the AI tools is set on RevivePress → AI → In the Editor: the post
+ * Who sees the AI tools is set on RevivePress → AI Tools → In the Editor: the post
  * types and the user roles. The block editor's AI sidebar panels follow the
  * same rules (see allows()).
  *
@@ -34,6 +35,8 @@ defined( 'ABSPATH' ) || exit;
  */
 class EditorBox
 {
+
+	use Hooker;
 	use HelperFunctions;
 
 	/**
@@ -78,7 +81,7 @@ class EditorBox
 		 *
 		 * @param string[] $types Post type names.
 		 */
-		return array_values( (array) \apply_filters( 'revivepress/ai/editor_post_types', $types ) );
+		return array_values( (array) self::do_filter( 'ai/editor_post_types', $types ) );
 	}
 
 	/**
@@ -129,7 +132,7 @@ class EditorBox
 	 *
 	 * @param \WP_Post $post Post.
 	 *
-	 * @return array[] Each: label, icon (dashicon slug), order, render (callable).
+	 * @return array[] Each: label, icon (dashicon slug), render (callable).
 	 */
 	private function collect( $post ) {
 		if ( ! self::allows( $post ) || self::is_block_editor( $post ) ) {
@@ -138,28 +141,24 @@ class EditorBox
 
 		/**
 		 * Filters the tabs of the RevivePress AI box (classic editor). Add
-		 * one only when it applies to this post and the current user.
+		 * one only when it applies to this post and the current user. Tabs
+		 * show in the order they are added: pick the filter priority
+		 * (built-in: `write` at 20, `refresh` at 30).
 		 *
 		 * @since 2.1.0
+		 * @since 2.1.1 Tabs keep the filter's order; the `order` key is gone.
 		 *
-		 * @param array    $sections Tab ID => array( 'label', 'icon', 'render', 'order' ).
+		 * @param array    $sections Tab ID => array( 'label', 'icon', 'render' ).
 		 * @param \WP_Post $post     Post being edited.
 		 */
-		$sections = (array) \apply_filters( 'revivepress/ai/editor_box/sections', array(), $post );
+		$sections = (array) $this->do_filter( 'ai/editor_box/sections', array(), $post );
 
 		$valid = array();
 		foreach ( $sections as $id => $section ) {
 			if ( is_array( $section ) && isset( $section['label'], $section['render'] ) && is_callable( $section['render'] ) ) {
-				$valid[ sanitize_key( $id ) ] = wp_parse_args( $section, array( 'icon' => 'admin-generic', 'order' => 50 ) );
+				$valid[ sanitize_key( $id ) ] = wp_parse_args( $section, array( 'icon' => 'admin-generic' ) );
 			}
 		}
-
-		uasort(
-			$valid,
-			function ( $a, $b ) {
-				return (int) $a['order'] - (int) $b['order'];
-			}
-		);
 
 		return $valid;
 	}

@@ -22,6 +22,26 @@ class RatingNotice
 	use Hooker;
 
 	/**
+	 * Options of the notice before 2.1.1, migrated by show_after().
+	 *
+	 * @since 2.1.1
+	 */
+	const LEGACY_OPTIONS = array(
+		'wpar_plugin_installed_time',
+		'wpar_plugin_dismiss_rating_notice',
+		'wpar_plugin_no_thanks_rating_notice',
+		'wpar_plugin_dismissed_time',
+	);
+
+	/**
+	 * Option holding the notice state: 'never', or the Unix time from which
+	 * the notice shows.
+	 *
+	 * @since 2.1.1
+	 */
+	const OPTION = 'rvp_rating_notice';
+
+	/**
 	 * Register hooks.
 	 */
 	public function register() {
@@ -33,13 +53,16 @@ class RatingNotice
 	 * Show the rating notice.
 	 */
 	public function show_notice() {
-		// Show the notice 7 days after the first recorded run, unless dismissed.
-		if ( $this->calculate_time() > strtotime( '-7 days' )
-			|| '1' === get_option( 'wpar_plugin_dismiss_rating_notice' )
-            || ! current_user_can( 'manage_options' )
-			|| $this->do_filter( 'hide_sticky_rating_notice', false ) ) {
-            return;
-        }
+		// Show the notice a week after install (or 10 days after "maybe
+		// later"), unless dismissed for good.
+		if ( ! current_user_can( 'manage_options' ) || $this->do_filter( 'hide_sticky_rating_notice', false ) ) {
+			return;
+		}
+
+		$show_after = $this->show_after();
+		if ( 'never' === $show_after || (int) $show_after > time() ) {
+			return;
+		}
 
         $dismiss = wp_nonce_url( add_query_arg( 'rvp_rating_notice', 'dismiss' ), 'rvp_rating_nonce' );
         $later = wp_nonce_url( add_query_arg( 'rvp_rating_notice', 'later' ), 'rvp_rating_nonce' ); ?>
@@ -58,27 +81,17 @@ class RatingNotice
 	}
 
 	/**
-	 * Handle the notice's "already did" / "maybe later" links.
-	 *
-	 * "Maybe later" hides the notice for 10 days, after which the dismissal
-	 * is cleared so it shows again.
+	 * Handle the notice's "already did" / "maybe later" links: "already did"
+	 * hides it for good, "maybe later" for 10 days.
 	 */
 	public function dismiss_notice() {
-		if ( get_option( 'wpar_plugin_no_thanks_rating_notice' ) === '1' ) {
-			if ( get_option( 'wpar_plugin_dismissed_time' ) > strtotime( '-10 days' ) ) {
-				return;
-			}
-			delete_option( 'wpar_plugin_dismiss_rating_notice' );
-			delete_option( 'wpar_plugin_no_thanks_rating_notice' );
-		}
-
 		if ( ! isset( $_REQUEST['rvp_rating_notice'] ) ) {
 			return;
 		}
 
 		check_admin_referer( 'rvp_rating_nonce' );
 
-		// The notice is only shown to administrators; the dismissal writes site options.
+		// The notice is only shown to administrators; the dismissal writes a site option.
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
@@ -86,13 +99,9 @@ class RatingNotice
 		$action = \sanitize_key( \wp_unslash( $_REQUEST['rvp_rating_notice'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		if ( 'dismiss' === $action ) {
-			update_option( 'wpar_plugin_dismiss_rating_notice', '1', false );
-		}
-
-		if ( 'later' === $action ) {
-			update_option( 'wpar_plugin_no_thanks_rating_notice', '1', false );
-			update_option( 'wpar_plugin_dismiss_rating_notice', '1', false );
-			update_option( 'wpar_plugin_dismissed_time', time(), false );
+			update_option( self::OPTION, 'never', false );
+		} elseif ( 'later' === $action ) {
+			update_option( self::OPTION, time() + 10 * DAY_IN_SECONDS, false );
 		}
 
 		wp_safe_redirect( remove_query_arg( array( 'rvp_rating_notice', '_wpnonce' ) ) );
@@ -100,18 +109,37 @@ class RatingNotice
 	}
 
 	/**
-	 * Get the install timestamp, recording the current time on first call.
+	 * The notice state: 'never' or the time it shows from. Set to a week
+	 * from now on first call; sites from before 2.1.1 have their old
+	 * options (install time, "maybe later" time, dismissed flag) carried
+	 * over once and removed.
 	 *
-	 * @return int
+	 * @since 2.1.1
+	 *
+	 * @return string|int
 	 */
-	private function calculate_time() {
-		$installed_time = get_option( 'wpar_plugin_installed_time' );
+	private function show_after() {
+		$value = get_option( self::OPTION );
 
-		if ( ! $installed_time ) {
-			$installed_time = time();
-			update_option( 'wpar_plugin_installed_time', $installed_time, false );
+		if ( false !== $value ) {
+			return 'never' === $value ? 'never' : (int) $value;
 		}
 
-		return $installed_time;
+		$installed = (int) get_option( 'wpar_plugin_installed_time' );
+		$value     = ( $installed ? $installed : time() ) + 7 * DAY_IN_SECONDS;
+
+		if ( '1' === get_option( 'wpar_plugin_no_thanks_rating_notice' ) ) {
+			$value = (int) get_option( 'wpar_plugin_dismissed_time' ) + 10 * DAY_IN_SECONDS;
+		} elseif ( '1' === get_option( 'wpar_plugin_dismiss_rating_notice' ) ) {
+			$value = 'never';
+		}
+
+		update_option( self::OPTION, $value, false );
+
+		foreach ( self::LEGACY_OPTIONS as $option ) {
+			delete_option( $option );
+		}
+
+		return $value;
 	}
 }

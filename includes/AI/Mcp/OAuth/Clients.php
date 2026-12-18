@@ -30,12 +30,16 @@
 
 namespace RevivePress\AI\Mcp\OAuth;
 
+
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Client metadata validation.
  */
 final class Clients {
+
+	use Hooker;
 
 	/**
 	 * Maximum redirect URIs per client.
@@ -74,7 +78,7 @@ final class Clients {
 		 *
 		 * @param string[] $schemes Default: cursor, vscode, vscode-insiders.
 		 */
-		$schemes = (array) \apply_filters( 'revivepress/mcp/oauth_custom_schemes', array( 'cursor', 'vscode', 'vscode-insiders' ) );
+		$schemes = (array) self::do_filter( 'mcp/oauth_custom_schemes', array( 'cursor', 'vscode', 'vscode-insiders' ) );
 
 		return \array_map( 'strtolower', \array_map( 'strval', $schemes ) );
 	}

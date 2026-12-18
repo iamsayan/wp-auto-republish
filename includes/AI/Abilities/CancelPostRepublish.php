@@ -166,7 +166,7 @@ final class CancelPostRepublish extends Ability {
 			'cancelled'  => true,
 			'post_id'    => (int) $post->ID,
 			'title'      => \html_entity_decode( \get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
-			'was_run_at' => self::iso( $row['run_at_gmt'] ),
+			'was_run_at' => Helpers::iso( $row['run_at_gmt'] ),
 			'source'     => $source,
 		);
 	}

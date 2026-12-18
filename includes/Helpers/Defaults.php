@@ -39,6 +39,7 @@ class Defaults {
 		'bluesky'   => '%post_title% %post_url% %hashtags%',
 		'telegram'  => "%post_title%\n\n%post_url%\n%hashtags%",
 		'discord'   => '%post_title% %post_url%',
+		'google_business' => "%post_title%\n\n%post_content%",
 	);
 
 	/**
@@ -52,6 +53,27 @@ class Defaults {
 			'email_recipients'             => array( (string) \get_bloginfo( 'admin_email' ) ),
 			'email_subject'                => '[%site_name%] %post_title% was republished.',
 			'email_message'                => 'Hello,<br><br>The %post_type% "<strong>%post_title%</strong>" was republished on your site.<br><br><p><strong>View Post:</strong> <a href="%post_link%">%post_link%</a></p><p><strong>Original Publish Date:</strong> %post_time%</p><p><strong>Republished At:</strong> %republish_time%</p>',
+			// Newsletter digest (2.1.1, Premium).
+			'digest_enable'                => '',
+			'digest_provider'              => 'email',
+			'digest_mode'                  => 'draft',
+			'digest_frequency'             => 'weekly',
+			'digest_weekday'               => '1',
+			'digest_monthday'              => '1',
+			'digest_time'                  => '09:00',
+			'digest_count'                 => '6',
+			'digest_post_types'            => array( 'post' ),
+			'digest_thumbnails'            => '1',
+			'digest_subject'               => '[%site_name%] From the archive: %count% posts worth another look',
+			'digest_intro'                 => 'We refreshed these posts from our archive. Here they are again in case you missed them.',
+			'digest_recipients'            => array( (string) \get_bloginfo( 'admin_email' ) ),
+			// Evergreen social re-share queue (2.1.1, Premium).
+			'social_queue_interval'        => '24',
+			'social_queue_posts'           => '1',
+			'social_queue_min_age'         => '30',
+			'social_queue_no_repeat'       => '30',
+			'social_queue_post_types'      => array( 'post' ),
+			'social_queue_order'           => 'oldest_shared',
 		);
 
 		foreach ( self::SHARE_TEMPLATES as $network => $template ) {

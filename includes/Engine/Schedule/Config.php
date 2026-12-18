@@ -221,13 +221,17 @@ final class Config {
     /**
      * Sanitize a value against an allow-list.
      *
+     * Also used by RuleStore::sanitize_config().
+     *
+     * @since 2.1.1 Public.
+     *
      * @param mixed    $value   Raw value (null = not supplied).
      * @param string[] $allowed Allowed keys.
      * @param string   $default Fallback (must be in $allowed).
      *
      * @return string
      */
-    private static function enum( $value, array $allowed, $default ) {
+    public static function enum( $value, array $allowed, $default ) {
         $value = ( null === $value ? $default : sanitize_key( $value ) );
         return ( in_array( $value, $allowed, true ) ? $value : $default );
     }

@@ -12,11 +12,13 @@
 namespace RevivePress\AI\Abilities;
 
 use RevivePress\AI\Support;
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 /**
  * Single source of truth for which abilities exist.
  */
 final class Registry {
+    use Hooker;
     /**
      * Ability category slug.
      */
@@ -78,7 +80,7 @@ final class Registry {
          *
          * @param string[] $classes Fully qualified class names.
          */
-        return (array) \apply_filters( 'revivepress/ai/ability_classes', $classes );
+        return (array) self::do_filter( 'ai/ability_classes', $classes );
     }
 
     /**
@@ -97,9 +99,6 @@ final class Registry {
                 continue;
             }
             $ability = new $class();
-            if ( $ability->is_premium() && !Support::is_premium() ) {
-                continue;
-            }
             if ( $ability->requires_text_generation() && !Support::can_generate_text() ) {
                 continue;
             }

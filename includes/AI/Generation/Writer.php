@@ -24,11 +24,13 @@
 namespace RevivePress\AI\Generation;
 
 use RevivePress\AI\Support;
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 /**
  * Domain service for the writing helpers.
  */
 final class Writer {
+    use Hooker;
     /**
      * Number of title suggestions returned.
      */
@@ -166,6 +168,7 @@ final class Writer {
             array(
                 'temperature' => 0.8,
                 'max_tokens'  => 1000,
+                'feature'     => 'titles',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -289,6 +292,7 @@ final class Writer {
             array(
                 'temperature' => 0.5,
                 'max_tokens'  => 800,
+                'feature'     => 'note',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -375,13 +379,14 @@ final class Writer {
         $reserve = self::link_reserve( $post );
         // Comfortable lengths per network; the hard cap is the budget.
         $ideal = array(
-            'facebook'  => 400,
-            'linkedin'  => 700,
-            'pinterest' => 450,
-            'threads'   => 300,
-            'instagram' => 600,
-            'telegram'  => 600,
-            'discord'   => 500,
+            'facebook'        => 400,
+            'linkedin'        => 700,
+            'pinterest'       => 450,
+            'threads'         => 300,
+            'instagram'       => 600,
+            'telegram'        => 600,
+            'discord'         => 500,
+            'google_business' => 750,
         );
         $lines = array();
         foreach ( $targets as $slug => $info ) {
@@ -448,6 +453,7 @@ final class Writer {
             array(
                 'temperature' => 0.7,
                 'max_tokens'  => 400 + 400 * \count( $targets ),
+                'feature'     => 'captions',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -488,7 +494,10 @@ final class Writer {
             $info = $targets[$slug];
             $budget = ( isset( $info['budget'] ) ? (int) $info['budget'] : (int) $info['limit'] );
             $text = self::clean_block( $item['text'] );
-            $text = self::fit( $text, $budget, !empty( $info['weighted'] ) );
+            $weighted = !empty( $info['weighted'] );
+            $text = self::fit( $text, $budget, function ( $value ) use($weighted) {
+                return self::measure( $value, $weighted );
+            } );
             if ( '' === $text ) {
                 continue;
             }
@@ -560,7 +569,7 @@ final class Writer {
      */
     private static function link_reserve( \WP_Post $post ) {
         $link = (string) \get_permalink( $post );
-        return \max( 24, self::length( $link ) + 1 );
+        return \max( 24, \mb_strlen( $link, 'UTF-8' ) + 1 );
     }
 
     /**
@@ -590,7 +599,7 @@ final class Writer {
         if ( $weighted && \class_exists( \RevivePress\Core\Premium\Social\Providers\X::class ) ) {
             return (int) \RevivePress\Core\Premium\Social\Providers\X::weighted_length( $text );
         }
-        return self::length( $text );
+        return \mb_strlen( (string) $text, 'UTF-8' );
     }
 
     /**
@@ -601,23 +610,25 @@ final class Writer {
      * search, so weighted X text in CJK keeps as much as it can instead of
      * losing whole space-less runs.
      *
-     * @param string $text     Text.
-     * @param int    $budget   Limit.
-     * @param bool   $weighted Use X's weighted length.
+     * @since 2.1.1 Takes the length function instead of a weighted flag.
+     *
+     * @param string   $text    Text.
+     * @param int      $budget  Limit.
+     * @param callable $measure Length as the platform counts it.
      *
      * @return string
      */
-    private static function fit( $text, $budget, $weighted ) {
-        if ( self::measure( $text, $weighted ) <= $budget ) {
+    private static function fit( $text, $budget, callable $measure ) {
+        if ( (int) \call_user_func( $measure, $text ) <= $budget ) {
             return $text;
         }
         $low = 0;
-        $high = \min( self::length( $text ), (int) $budget );
+        $high = \min( \mb_strlen( $text, 'UTF-8' ), (int) $budget );
         $best = '';
         while ( $low <= $high ) {
             $mid = (int) \floor( ($low + $high) / 2 );
             $cut = ( $mid > 1 ? self::truncate( $text, $mid ) : '' );
-            if ( self::measure( $cut, $weighted ) <= $budget ) {
+            if ( (int) \call_user_func( $measure, $cut ) <= $budget ) {
                 $best = $cut;
                 $low = $mid + 1;
             } else {
@@ -744,6 +755,7 @@ final class Writer {
             array(
                 'temperature' => 0.7,
                 'max_tokens'  => 300 + (int) \ceil( $budget / 2 ),
+                'feature'     => 'captions',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -751,7 +763,9 @@ final class Writer {
         }
         $text = ( isset( $data['caption'] ) && \is_scalar( $data['caption'] ) ? self::clean_block( (string) $data['caption'] ) : '' );
         $text = self::share_caption_hashtags( $text, $hashtags );
-        $text = self::share_caption_fit( $text, $budget, $measure );
+        $text = self::fit( $text, $budget, ( $measure ? $measure : function ( $value ) {
+            return self::measure( $value, false );
+        } ) );
         return ( '' === \trim( $text ) ? self::bad_output() : $text );
     }
 
@@ -790,38 +804,6 @@ final class Writer {
         return \trim( (string) \preg_replace( '/[ \\t]+\\n/u', "\n", $text ) );
     }
 
-    /**
-     * Cut a caption so it fits the budget as the network measures it.
-     *
-     * @param string        $text    Caption.
-     * @param int           $budget  Limit.
-     * @param callable|null $measure Length function (null: characters).
-     *
-     * @return string
-     */
-    private static function share_caption_fit( $text, $budget, $measure ) {
-        $length = function ( $value ) use($measure) {
-            return ( $measure ? (int) \call_user_func( $measure, $value ) : self::length( $value ) );
-        };
-        if ( $length( $text ) <= $budget ) {
-            return $text;
-        }
-        $low = 0;
-        $high = \min( self::length( $text ), (int) $budget );
-        $best = '';
-        while ( $low <= $high ) {
-            $mid = (int) \floor( ($low + $high) / 2 );
-            $cut = ( $mid > 1 ? self::truncate( $text, $mid ) : '' );
-            if ( $length( $cut ) <= $budget ) {
-                $best = $cut;
-                $low = $mid + 1;
-            } else {
-                $high = $mid - 1;
-            }
-        }
-        return $best;
-    }
-
     /* ------------------------------------------------------------------ *
      * Unattended refresh (premium AI refresh on republish)
      * ------------------------------------------------------------------ */
@@ -841,7 +823,9 @@ final class Writer {
      *
      * @param \WP_Post $post  Post.
      * @param array    $parts Any of `title`, `note`, `excerpt`.
-     * @param array    $opts  Optional `tone` (one of tones()).
+     * @param array    $opts  Optional `tone` (one of tones()) and `language`:
+     *                        the locale the post is known to be written in
+     *                        (a translation republished with its source).
      *
      * @return array|\WP_Error Only the requested keys, each a clean string.
      */
@@ -859,7 +843,8 @@ final class Writer {
         if ( \is_wp_error( $source ) ) {
             return $source;
         }
-        $language = self::language( $post );
+        $target = ( isset( $opts['language'] ) ? self::valid_locale( $opts['language'] ) : '' );
+        $language = ( '' !== $target ? $target : self::language( $post ) );
         $tasks = array();
         $props = array();
         if ( \in_array( 'title', $parts, true ) ) {
@@ -885,7 +870,7 @@ final class Writer {
             return '- ' . $task;
         }, $tasks ), array(
             'Plain text only: no HTML, no Markdown.',
-            '- ' . self::language_rule( $language ),
+            '- ' . (( '' !== $target ? self::translation_rule( $target ) : self::language_rule( $language ) )),
             Client::data_rule(),
             'Reply with JSON only, matching the given schema.'
         ) ) );
@@ -902,6 +887,7 @@ final class Writer {
             array(
                 'temperature' => 0.6,
                 'max_tokens'  => 600,
+                'feature'     => 'refresh',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -1029,6 +1015,7 @@ final class Writer {
             array(
                 'temperature' => 0.2,
                 'max_tokens'  => 120 + 80 * \count( $items ),
+                'feature'     => 'evergreen',
             )
         );
         if ( \is_wp_error( $data ) ) {
@@ -1139,7 +1126,7 @@ final class Writer {
          * @param string   $locale Locale, e.g. `fr_FR`.
          * @param \WP_Post $post   Post.
          */
-        $locale = (string) \apply_filters( 'revivepress/ai/post_locale', $locale, $post );
+        $locale = (string) self::do_filter( 'ai/post_locale', $locale, $post );
         return ( \preg_match( '/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$/', $locale ) ? $locale : 'en_US' );
     }
 
@@ -1160,6 +1147,35 @@ final class Writer {
             }
         }
         return 'Write in the language the post is written in. That is most likely ' . $name . '; if the post text is clearly in another language, use that language instead.';
+    }
+
+    /**
+     * A locale when it is well formed, else ''.
+     *
+     * @since 2.1.1
+     *
+     * @param mixed $locale Locale such as `fr_FR`.
+     *
+     * @return string
+     */
+    public static function valid_locale( $locale ) {
+        return ( \is_string( $locale ) && \preg_match( '/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$/', $locale ) ? $locale : '' );
+    }
+
+    /**
+     * Instruction for a post whose language is known for sure: one
+     * translation of a multilingual post (WPML / Polylang), refreshed
+     * together with the others. Every field stays in that language.
+     *
+     * @since 2.1.1
+     *
+     * @param string $locale Locale of the translation.
+     *
+     * @return string
+     */
+    public static function translation_rule( $locale ) {
+        $name = self::locale_name( $locale );
+        return 'This post is the ' . $name . ' translation of a multilingual post. Write every field in ' . $name . ', even though these instructions are in English; never switch to the language of another translation.';
     }
 
     /**
@@ -1301,15 +1317,15 @@ final class Writer {
      */
     private static function truncate( $text, $max ) {
         $text = (string) $text;
-        if ( $max <= 0 || self::length( $text ) <= $max ) {
+        if ( $max <= 0 || \mb_strlen( $text, 'UTF-8' ) <= $max ) {
             return $text;
         }
-        $cut = ( \function_exists( 'mb_substr' ) ? \mb_substr(
+        $cut = \mb_substr(
             $text,
             0,
             $max - 1,
             'UTF-8'
-        ) : \substr( $text, 0, $max - 1 ) );
+        );
         $space = ( \function_exists( 'mb_strrpos' ) ? \mb_strrpos(
             $cut,
             ' ',
@@ -1319,25 +1335,14 @@ final class Writer {
         // Only back up to a space when it does not throw away most of the text
         // (languages without spaces keep the plain cut).
         if ( false !== $space && $space > $max * 0.6 ) {
-            $cut = ( \function_exists( 'mb_substr' ) ? \mb_substr(
+            $cut = \mb_substr(
                 $cut,
                 0,
                 $space,
                 'UTF-8'
-            ) : \substr( $cut, 0, $space ) );
+            );
         }
         return \rtrim( $cut, " \t\n,;:-" ) . '…';
-    }
-
-    /**
-     * Character (not byte) length.
-     *
-     * @param string $text Text.
-     *
-     * @return int
-     */
-    private static function length( $text ) {
-        return ( \function_exists( 'mb_strlen' ) ? \mb_strlen( (string) $text, 'UTF-8' ) : \strlen( (string) $text ) );
     }
 
     /**

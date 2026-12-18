@@ -48,7 +48,7 @@ final class StrategyUpdate implements Strategy {
         $position = ( isset( $ctx['position'] ) ? (string) $ctx['position'] : '' );
         $new_epoch = $this->publish_time( $post, $run_at, $position );
         $dates = $this->post_dates( $new_epoch );
-        $result = $this->with_save_filters_suspended( function () use($post, $dates, $ctx) {
+        $result = SaveFilters::suspend( function () use($post, $dates, $ctx) {
             $args = array(
                 'ID'            => $post->ID,
                 'post_date'     => $dates['post_date'],
@@ -67,6 +67,15 @@ final class StrategyUpdate implements Strategy {
         if ( is_wp_error( $result ) ) {
             return $result;
         }
+        // Remember the dates this republish replaced, so it can be undone.
+        // Before the original date is stored: the record notes whether this
+        // was the post's first republish.
+        if ( 'future' !== $post->post_status ) {
+            \RevivePress\Core\Restore::record( $post, $dates, ( isset( $ctx['rule_id'] ) ? (int) $ctx['rule_id'] : 0 ) );
+        }
+        // "Skip posts not updated since their last republish" compares the
+        // post's modified date with the one this republish left.
+        \RevivePress\Engine\Selector::mark_republished( $post->ID );
         // Keep the original publish date so Tools can restore it later.
         if ( !$this->get_meta( $post->ID, '_wpar_original_pub_date' ) && 'future' !== $post->post_status ) {
             $this->update_meta( $post->ID, '_wpar_original_pub_date', $post->post_date );

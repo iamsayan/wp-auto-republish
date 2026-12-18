@@ -3,9 +3,9 @@
  * Shared plumbing for republish strategies.
  *
  * Every strategy (update, clone, rewrite) loads a post, re-validates it,
- * writes post dates derived from a UTC epoch and performs its write with
- * kses (and sometimes the revision hook) suspended. Those steps live here
- * so the strategies only contain what makes them different.
+ * and writes post dates derived from a UTC epoch (the write itself runs
+ * through SaveFilters::suspend()). Those steps live here so the strategies
+ * only contain what makes them different.
  *
  * The host class must also use the Hooker and HelperFunctions traits
  * (for do_filter() and get_meta()).
@@ -90,60 +90,5 @@ trait StrategyHelpers {
 			'post_date'     => Clock::utc_to_local( $epoch ),
 			'post_date_gmt' => gmdate( 'Y-m-d H:i:s', $epoch ),
 		);
-	}
-
-	/**
-	 * Run a post write with kses (and optionally revisions) suspended.
-	 *
-	 * Only what was active beforehand is restored: re-adding filters/hooks
-	 * that were not registered would change the behaviour of later saves in
-	 * this request (kses for unfiltered_html users, revisions when disabled).
-	 * Restoration runs in a `finally` so a throwing callback cannot leave
-	 * the request with kses disabled.
-	 *
-	 * @param callable $callback         Performs the write; its return value is passed through.
-	 * @param bool     $skip_revision    Also detach wp_save_post_revision from post_updated.
-	 * @param int|null $request_post_id  When set, temporarily force $_POST['ID'] to this value
-	 *                                   (Yoast SEO and others ignore updates whose
-	 *                                   $_POST['ID'] differs from the saved post).
-	 *
-	 * @return mixed Whatever $callback returns.
-	 */
-	private function with_save_filters_suspended( callable $callback, $skip_revision = false, $request_post_id = null ) {
-		$had_kses     = false !== \has_filter( 'content_save_pre', 'wp_filter_post_kses' );
-		$had_revision = $skip_revision && false !== \has_action( 'post_updated', 'wp_save_post_revision' );
-
-		\kses_remove_filters();
-
-		if ( $skip_revision ) {
-			\remove_action( 'post_updated', 'wp_save_post_revision', 10 );
-		}
-
-		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		$swap_post_id = null !== $request_post_id;
-		$had_post_id  = $swap_post_id && isset( $_POST['ID'] );
-		$previous_id  = $had_post_id ? $_POST['ID'] : null;
-
-		if ( $swap_post_id ) {
-			$_POST['ID'] = $request_post_id;
-		}
-
-		try {
-			return $callback();
-		} finally {
-			if ( $had_post_id ) {
-				$_POST['ID'] = $previous_id;
-			} elseif ( $swap_post_id ) {
-				unset( $_POST['ID'] );
-			}
-			// phpcs:enable
-
-			if ( $had_revision ) {
-				\add_action( 'post_updated', 'wp_save_post_revision', 10, 1 );
-			}
-			if ( $had_kses ) {
-				\kses_init_filters();
-			}
-		}
 	}
 }

@@ -380,7 +380,7 @@ final class Authorize {
 					</span>
 				</label>
 			<?php elseif ( ! Settings::get( 'mcp_allow_write' ) ) : ?>
-				<p class="muted"><?php \esc_html_e( 'Changes are turned off for AI apps in RevivePress → AI, so this connection is read-only.', 'wp-auto-republish' ); ?></p>
+				<p class="muted"><?php \esc_html_e( 'Changes are turned off for AI apps in RevivePress → AI Tools, so this connection is read-only.', 'wp-auto-republish' ); ?></p>
 			<?php endif; ?>
 
 			<p class="actions">
@@ -388,7 +388,7 @@ final class Authorize {
 				<button type="submit" name="decision" value="deny" class="button"><?php \esc_html_e( 'Deny', 'wp-auto-republish' ); ?></button>
 			</p>
 		</form>
-		<p class="muted small"><?php \esc_html_e( 'You can disconnect this app at any time in RevivePress → AI.', 'wp-auto-republish' ); ?></p>
+		<p class="muted small"><?php \esc_html_e( 'You can disconnect this app at any time in RevivePress → AI Tools.', 'wp-auto-republish' ); ?></p>
 		<?php
 		$this->render( \__( 'Connect an AI app', 'wp-auto-republish' ), (string) \ob_get_clean() );
 	}

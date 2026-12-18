@@ -79,10 +79,13 @@ trait Hooker {
 	/**
 	 * Fire a `revivepress/{$tag}` action.
 	 *
+	 * Static, so static methods can use it too: `self::do_action( 'name', … )`.
+	 * `$this->do_action()` keeps working.
+	 *
 	 * @param mixed ...$args The action name without the prefix, then the
 	 *                       arguments passed to the callbacks.
 	 */
-	protected function do_action( ...$args ) {
+	protected static function do_action( ...$args ) {
 		if ( empty( $args[0] ) ) {
 			return;
 		}
@@ -93,11 +96,13 @@ trait Hooker {
 	/**
 	 * Apply a `revivepress/{$tag}` filter.
 	 *
+	 * Static, so static methods can use it too: `self::do_filter( 'name', … )`.
+	 *
 	 * @param mixed ...$args The filter name without the prefix, the value to
 	 *                       filter, then any extra arguments.
 	 * @return mixed The filtered value, or null when no name is given.
 	 */
-	public function do_filter( ...$args ) {
+	public static function do_filter( ...$args ) {
 		if ( empty( $args[0] ) ) {
 			return;
 		}

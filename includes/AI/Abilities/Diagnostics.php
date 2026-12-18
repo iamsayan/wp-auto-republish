@@ -182,7 +182,7 @@ final class Diagnostics extends Ability {
 				'wordpress'        => \get_bloginfo( 'version' ),
 				'php'              => PHP_VERSION,
 				'timezone'         => \wp_timezone_string(),
-				'site_time'        => self::iso( $now ),
+				'site_time'        => Helpers::iso( $now ),
 				'wp_cron_disabled' => \defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
 			),
 		);

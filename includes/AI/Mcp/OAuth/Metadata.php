@@ -27,6 +27,7 @@ namespace RevivePress\AI\Mcp\OAuth;
 use RevivePress\AI\Support;
 use RevivePress\AI\Settings;
 use RevivePress\AI\Mcp\Server as McpServer;
+use RevivePress\Helpers\Hooker;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,6 +35,8 @@ defined( 'ABSPATH' ) || exit;
  * Discovery URLs and documents.
  */
 final class Metadata {
+
+	use Hooker;
 
 	/**
 	 * Well-known suffixes.
@@ -262,7 +265,7 @@ final class Metadata {
 		 *
 		 * @param bool $serve Default true.
 		 */
-		$serve_root = (bool) \apply_filters( 'revivepress/mcp/serve_root_metadata', true );
+		$serve_root = (bool) self::do_filter( 'mcp/serve_root_metadata', true );
 
 		foreach ( $docs as $suffix => $doc_path ) {
 			foreach ( $prefixes as $prefix ) {

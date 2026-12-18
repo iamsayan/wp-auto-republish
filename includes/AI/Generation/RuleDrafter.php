@@ -19,11 +19,11 @@
 
 namespace RevivePress\AI\Generation;
 
+use RevivePress\AI\Abilities\CreateRule;
 use RevivePress\AI\Abilities\Helpers;
 use RevivePress\AI\Support;
 use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Core\Rules\RulesPage;
-use RevivePress\Engine\Clock;
 use RevivePress\Engine\Schedule\Config;
 use RevivePress\Engine\Schedule\Manager;
 
@@ -256,6 +256,7 @@ final class RuleDrafter {
 			array(
 				'temperature' => 0.2,
 				'max_tokens'  => 1500,
+				'feature'     => 'rule',
 			)
 		);
 		if ( \is_wp_error( $data ) ) {
@@ -360,7 +361,7 @@ final class RuleDrafter {
 		foreach ( (array) $draft['next_runs'] as $iso ) {
 			$epoch = \strtotime( (string) $iso );
 			if ( $epoch ) {
-				$runs[] = Clock::utc_to_local( $epoch, $format );
+				$runs[] = \wp_date( $format, $epoch );
 			}
 		}
 
@@ -458,7 +459,10 @@ final class RuleDrafter {
 		if ( ! empty( $config['ai_refresh'] ) && \is_array( $config['ai_refresh'] ) ) {
 			$parts = array();
 			if ( ! empty( $config['ai_refresh']['title'] ) ) {
-				$parts[] = \__( 'title', 'wp-auto-republish' );
+				$parts[] = ! empty( $config['ai_refresh']['title_test'] ) && empty( $config['ai_refresh']['review'] ) && ! empty( $config['ai_refresh']['title'] )
+					/* translators: %d: number of days. */
+					? \sprintf( \__( 'title (A/B tested for %d days)', 'wp-auto-republish' ), isset( $config['ai_refresh']['test_days'] ) ? (int) $config['ai_refresh']['test_days'] : 14 )
+					: \__( 'title', 'wp-auto-republish' );
 			}
 			if ( ! empty( $config['ai_refresh']['note'] ) ) {
 				$parts[] = \__( '“Updated” note', 'wp-auto-republish' );
@@ -467,10 +471,17 @@ final class RuleDrafter {
 				$parts[] = \__( 'excerpt', 'wp-auto-republish' );
 			}
 			if ( ! empty( $config['ai_refresh']['facts'] ) ) {
-				$parts[] = \__( 'outdated facts', 'wp-auto-republish' );
+				$parts[] = ! empty( $config['ai_refresh']['web_check'] ) ? \__( 'outdated facts (checked on the web)', 'wp-auto-republish' ) : \__( 'outdated facts', 'wp-auto-republish' );
 			}
 			if ( ! empty( $config['ai_refresh']['meta'] ) ) {
 				$parts[] = \__( 'meta description', 'wp-auto-republish' );
+			}
+			// The featured image is never part of a review.
+			$image = empty( $config['ai_refresh']['review'] ) && isset( $config['ai_refresh']['image'] ) ? (string) $config['ai_refresh']['image'] : 'off';
+			if ( 'generate' === $image ) {
+				$parts[] = \__( 'featured image (generated)', 'wp-auto-republish' );
+			} elseif ( 'library' === $image ) {
+				$parts[] = \__( 'featured image (from the media library)', 'wp-auto-republish' );
 			}
 			if ( $parts ) {
 				$items[] = array(
@@ -489,6 +500,27 @@ final class RuleDrafter {
 				'icon' => 'superhero-alt',
 				/* translators: %s: minimum score out of 10. */
 				'text' => \sprintf( \__( 'AI picks only evergreen posts (score %s/10 or more)', 'wp-auto-republish' ), \number_format_i18n( (int) $config['ai_select']['min_score'] ) ),
+			);
+		}
+
+		$search = isset( $config['search'] ) && \is_array( $config['search'] ) ? RuleStore::sanitize_search( $config['search'] ) : null;
+		if ( $search && 'declining' === $search['mode'] ) {
+			$items[] = array(
+				'icon' => 'chart-line',
+				/* translators: %s: minimum drop in percent, such as "30%". */
+				'text' => \sprintf( \__( 'Picks posts losing search traffic (down %s or more)', 'wp-auto-republish' ), \number_format_i18n( (int) $search['drop'] ) . '%' ),
+			);
+		} elseif ( $search && 'striking' === $search['mode'] ) {
+			$items[] = array(
+				'icon' => 'chart-line',
+				/* translators: 1: best average position, 2: worst average position. */
+				'text' => \sprintf( \__( 'Picks posts ranking at positions %1$s to %2$s in Google', 'wp-auto-republish' ), \number_format_i18n( (float) $search['min_position'], 1 ), \number_format_i18n( (float) $search['max_position'], 1 ) ),
+			);
+		} elseif ( $search && 'seasonal' === $search['mode'] ) {
+			$items[] = array(
+				'icon' => 'chart-line',
+				/* translators: %s: number of days. */
+				'text' => \sprintf( \_n( 'Picks seasonal posts %s day before their busiest season', 'Picks seasonal posts %s days before their busiest season', (int) $search['lead_days'], 'wp-auto-republish' ), \number_format_i18n( (int) $search['lead_days'] ) ),
 			);
 		}
 
@@ -540,6 +572,7 @@ final class RuleDrafter {
 			'schedule'               => 'rvp_rule[schedule]',
 			'require_featured_image' => 'rvp_rule[config][thumbnail]',
 			'exclude_sticky'         => 'rvp_rule[config][sticky]',
+			'skip_unchanged'         => 'rvp_rule[config][unchanged]',
 			'order'                  => 'rvp_rule[config][orderby]',
 		);
 
@@ -688,15 +721,7 @@ final class RuleDrafter {
 	 * @return array
 	 */
 	private static function schema() {
-		$ability = \wp_get_ability( Support::ABILITY_NAMESPACE . '/create-rule' );
-		$schema  = $ability ? $ability->get_input_schema() : array();
-
-		if ( empty( $schema['properties'] ) || ! \is_array( $schema['properties'] ) ) {
-			$properties             = Helpers::rule_properties();
-			$properties['name']     = array( 'type' => 'string' );
-			$properties['schedule'] = Helpers::schedule_schema();
-			$schema                 = Helpers::object_schema( $properties, array( 'name' ) );
-		}
+		$schema = ( new CreateRule() )->input_schema();
 
 		unset( $schema['properties']['enabled'], $schema['default'] );
 		$schema['required'] = array( 'name' );

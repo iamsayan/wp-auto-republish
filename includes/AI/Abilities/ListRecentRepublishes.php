@@ -113,14 +113,14 @@ final class ListRecentRepublishes extends Ability {
 			$row  = ScheduleStore::get( $post->ID );
 			$item = array(
 				'post'               => self::post_summary( $post ),
-				'republished_at'     => self::iso( $post->post_date_gmt ),
+				'republished_at'     => Helpers::iso( $post->post_date_gmt ),
 				'original_published' => Helpers::iso( Helpers::original_published( $post->ID ) ),
 				'last_engine_run'    => null,
 			);
 
 			if ( $row && $row['last_run_gmt'] > 0 ) {
 				$item['last_engine_run'] = array(
-					'at'     => self::iso( $row['last_run_gmt'] ),
+					'at'     => Helpers::iso( $row['last_run_gmt'] ),
 					'source' => Helpers::source_info( $row['source'] ),
 				);
 			}

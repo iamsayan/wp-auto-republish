@@ -30,6 +30,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ScheduleStore {
 
+	use TableSelfHeal;
+
 	const TABLE = 'rvp_schedules';
 
 	/**
@@ -118,55 +120,6 @@ final class ScheduleStore {
 		dbDelta( $sql );
 
 		unset( self::$table_ok[ self::table() ] );
-	}
-
-	/**
-	 * Create the table when it is missing.
-	 *
-	 * Self-heal for upgrades that never fire the activation hook (WP
-	 * auto-updates, WP-CLI and FTP upgrades) and for a table dropped by a
-	 * host-level cleanup: the durable engine cannot run without it.
-	 *
-	 * Runs on every `init`. Front-end and REST requests trust the autoloaded
-	 * SCHEMA_OPTION marker instead of a SHOW TABLES query each time; admin,
-	 * WP-Cron and WP-CLI requests (where the engine actually runs) still
-	 * verify the table, so a dropped table is recreated there.
-	 *
-	 * @return void
-	 */
-	public static function maybe_upgrade() {
-		$verify = \is_admin() || \wp_doing_cron() || ( \defined( 'WP_CLI' ) && WP_CLI );
-
-		if ( ! $verify && self::SCHEMA === (int) \get_option( self::SCHEMA_OPTION ) ) {
-			self::$table_ok[ self::table() ] = true;
-
-			return;
-		}
-
-		if ( ! self::table_exists() ) {
-			self::install();
-		}
-
-		if ( self::table_exists() && self::SCHEMA !== (int) \get_option( self::SCHEMA_OPTION ) ) {
-			\update_option( self::SCHEMA_OPTION, self::SCHEMA, true );
-		}
-	}
-
-	/**
-	 * Whether the table exists (checked once per request).
-	 *
-	 * @return bool
-	 */
-	public static function table_exists() {
-		global $wpdb;
-
-		$table = self::table();
-
-		if ( ! isset( self::$table_ok[ $table ] ) ) {
-			self::$table_ok[ $table ] = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table );
-		}
-
-		return self::$table_ok[ $table ];
 	}
 
 	/**
@@ -628,6 +581,58 @@ final class ScheduleStore {
 	}
 
 	/**
+	 * Rows for an object type and states, soonest run first, filtered in SQL.
+	 *
+	 * Unlike rows() (oldest row first, for sweeps), the LIMIT applies after
+	 * the source filter and the run-time ordering, so a busy table cannot push
+	 * the rows asked for past the limit. Rows without a run time come last.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $object_type post|rule.
+	 * @param array  $states      States to include.
+	 * @param int    $limit       Maximum rows.
+	 * @param string $source      Only this source, e.g. "rule:12" ('' = any).
+	 * @param int    $since_gmt   Only rows created or updated at or after this
+	 *                            UTC epoch (0 = any).
+	 *
+	 * @return array[]
+	 */
+	public static function list_rows( $object_type, array $states, $limit = 100, $source = '', $since_gmt = 0 ) {
+		global $wpdb;
+
+		$object_type = self::sanitize_type( $object_type );
+		$states      = array_values( array_filter( array_map( 'strval', $states ) ) );
+
+		if ( empty( $states ) ) {
+			return array();
+		}
+
+		$where  = 'object_type = %s AND state IN (' . implode( ', ', array_fill( 0, count( $states ), '%s' ) ) . ')';
+		$values = array_merge( array( $object_type ), $states );
+
+		if ( '' !== (string) $source ) {
+			$where   .= ' AND source = %s';
+			$values[] = (string) $source;
+		}
+
+		if ( (int) $since_gmt > 0 ) {
+			$where   .= ' AND ( created_gmt >= %d OR updated_gmt >= %d )';
+			$values[] = (int) $since_gmt;
+			$values[] = (int) $since_gmt;
+		}
+
+		$values[] = max( 1, (int) $limit );
+
+		return self::fetch_rows(
+			$wpdb->prepare(
+				'SELECT * FROM ' . self::table() . ' WHERE ' . $where . ' ORDER BY ( run_at_gmt = 0 ) ASC, run_at_gmt ASC, schedule_id ASC LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				$values
+			)
+		);
+	}
+
+	/**
 	 * Post IDs of one post type that have an upcoming republish.
 	 *
 	 * Filters in SQL (JOIN on wp_posts.post_type) instead of reading a fixed
@@ -720,6 +725,21 @@ final class ScheduleStore {
 				(int) $object_id
 			)
 		);
+	}
+
+	/**
+	 * Rule ID behind a `rule:{id}` scheduling source.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string $source Scheduling source (rule:{id}|single|manual|global|…).
+	 *
+	 * @return int Rule ID; 0 when the source is not a rule.
+	 */
+	public static function rule_id_from_source( $source ) {
+		$source = (string) $source;
+
+		return 0 === strpos( $source, 'rule:' ) ? max( 0, (int) substr( $source, 5 ) ) : 0;
 	}
 
 	/**

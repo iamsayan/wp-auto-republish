@@ -15,6 +15,8 @@
 
 namespace RevivePress\Pages;
 
+
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -22,6 +24,8 @@ defined( 'ABSPATH' ) || exit;
  */
 class ResultsTeaser
 {
+
+	use Hooker;
 	/**
 	 * Menu slug (same as the premium screen).
 	 */
@@ -33,9 +37,7 @@ class ResultsTeaser
 	 * @return void
 	 */
 	public function register() {
-		add_action( 'admin_menu', array( $this, 'add_page' ), 21 );
-		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ), 20 );
-		add_filter( 'admin_body_class', array( $this, 'body_class' ) );
+		$this->action( 'admin_menu', 'add_page', 21 );
 	}
 
 	/**
@@ -44,25 +46,17 @@ class ResultsTeaser
 	 * @return string
 	 */
 	private static function capability() {
-		return (string) apply_filters( 'revivepress/manage_options_capability', 'manage_options' );
+		return (string) self::do_filter( 'manage_options_capability', 'manage_options' );
 	}
 
 	/**
-	 * Hook suffix of this screen.
-	 *
-	 * @return string
-	 */
-	private static function hook_suffix() {
-		return (string) get_plugin_page_hookname( self::SLUG, 'revivepress' );
-	}
-
-	/**
-	 * Add the submenu.
+	 * Add the submenu; its body class and stylesheet are added on the
+	 * screen's own `load-{$hook}`.
 	 *
 	 * @return void
 	 */
 	public function add_page() {
-		add_submenu_page(
+		$hook = add_submenu_page(
 			'revivepress',
 			__( 'Republish Results', 'wp-auto-republish' ),
 			__( 'Results', 'wp-auto-republish' ),
@@ -70,6 +64,22 @@ class ResultsTeaser
 			self::SLUG,
 			array( $this, 'render' )
 		);
+
+		if ( $hook ) {
+			$this->action( 'load-' . $hook, 'load_screen' );
+		}
+	}
+
+	/**
+	 * This screen is loading: add its body class and stylesheet.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @return void
+	 */
+	public function load_screen() {
+		$this->filter( 'admin_body_class', 'body_class' );
+		$this->action( 'admin_enqueue_scripts', 'assets', 20 );
 	}
 
 	/**
@@ -80,25 +90,16 @@ class ResultsTeaser
 	 * @return string
 	 */
 	public function body_class( $classes ) {
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && self::hook_suffix() === $screen->id ) {
-			$classes .= ' rvp-insights-page';
-		}
-
-		return $classes;
+		return $classes . ' rvp-insights-page';
 	}
 
 	/**
 	 * Enqueue the shared stylesheet.
 	 *
-	 * @param string $hook_suffix Current screen.
-	 *
 	 * @return void
 	 */
-	public function assets( $hook_suffix ) {
-		if ( self::hook_suffix() === (string) $hook_suffix ) {
-			wp_enqueue_style( 'revivepress-styles' );
-		}
+	public function assets() {
+		wp_enqueue_style( 'revivepress-styles' );
 	}
 
 	/**

@@ -229,7 +229,7 @@ final class Server {
 		if ( Store::count_clients() >= Store::max_clients() ) {
 			Store::prune();
 			if ( Store::count_clients() >= Store::max_clients() ) {
-				return self::error( 'temporarily_unavailable', 'This site has reached its limit of registered MCP clients. Remove unused clients in RevivePress → AI.', 503 );
+				return self::error( 'temporarily_unavailable', 'This site has reached its limit of registered MCP clients. Remove unused clients in RevivePress → AI Tools.', 503 );
 			}
 		}
 
@@ -555,6 +555,6 @@ final class Server {
 	 * @return \WP_REST_Response
 	 */
 	private static function disabled() {
-		return self::error( 'not_found', 'MCP is turned off on this site. The owner can turn it on under RevivePress → AI.', 404 );
+		return self::error( 'not_found', 'MCP is turned off on this site. The owner can turn it on under RevivePress → AI Tools.', 404 );
 	}
 }

@@ -20,8 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class ListUpcomingRepublishes extends Ability {
 
 	/**
-	 * Schedule rows scanned per call (the store is read in id order, then
-	 * sorted by run time here).
+	 * Schedule rows read per call, soonest run first.
 	 */
 	const SCAN = 1000;
 
@@ -99,29 +98,21 @@ final class ListUpcomingRepublishes extends Ability {
 		}
 
 		$states = array( ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING );
-		$rows    = ScheduleStore::rows( 'post', $states, self::SCAN );
-		$scanned = \count( $rows );
-		$source  = empty( $input['rule_id'] ) ? null : 'rule:' . (int) $input['rule_id'];
-
-		$rows = \array_filter(
-			$rows,
-			function ( $row ) use ( $before, $source ) {
-				return $row['run_at_gmt'] > 0
-					&& ( null === $before || $row['run_at_gmt'] <= $before )
-					&& ( null === $source || $row['source'] === $source );
-			}
-		);
-
-		\usort(
-			$rows,
-			function ( $a, $b ) {
-				return $a['run_at_gmt'] - $b['run_at_gmt'];
-			}
-		);
+		$source = empty( $input['rule_id'] ) ? '' : 'rule:' . (int) $input['rule_id'];
+		// Soonest first, source filtered in SQL, rows without a run time last.
+		$rows      = ScheduleStore::list_rows( 'post', $states, self::SCAN, $source );
+		$truncated = \count( $rows ) >= self::SCAN;
 
 		$items = array();
 		$total = 0;
 		foreach ( $rows as $row ) {
+			// Every later row is unscheduled or past "before": the window
+			// was read in full.
+			if ( $row['run_at_gmt'] <= 0 || ( null !== $before && $row['run_at_gmt'] > $before ) ) {
+				$truncated = false;
+				break;
+			}
+
 			$post = \get_post( (int) $row['object_id'] );
 			if ( ! $post || ( ! empty( $input['post_type'] ) && $post->post_type !== $input['post_type'] ) ) {
 				continue;
@@ -134,7 +125,7 @@ final class ListUpcomingRepublishes extends Ability {
 
 			$items[] = array(
 				'post'   => self::post_summary( $post ),
-				'run_at' => self::iso( $row['run_at_gmt'] ),
+				'run_at' => Helpers::iso( $row['run_at_gmt'] ),
 				'state'  => (string) $row['state'],
 				'source' => Helpers::source_info( $row['source'] ),
 			);
@@ -143,23 +134,16 @@ final class ListUpcomingRepublishes extends Ability {
 		$out = array(
 			'republishes' => $items,
 			'total'       => $total,
-			'truncated'   => $scanned >= self::SCAN,
+			'truncated'   => $truncated,
 		);
 
 		if ( ! isset( $input['include_rule_runs'] ) || $input['include_rule_runs'] ) {
 			$rule_rows = \array_filter(
-				ScheduleStore::rows( 'rule', $states, 200 ),
+				ScheduleStore::list_rows( 'rule', $states, 200 ),
 				function ( $row ) use ( $before, $input ) {
 					return $row['run_at_gmt'] > 0
 						&& ( null === $before || $row['run_at_gmt'] <= $before )
 						&& ( empty( $input['rule_id'] ) || (int) $row['object_id'] === (int) $input['rule_id'] );
-				}
-			);
-
-			\usort(
-				$rule_rows,
-				function ( $a, $b ) {
-					return $a['run_at_gmt'] - $b['run_at_gmt'];
 				}
 			);
 
@@ -168,7 +152,7 @@ final class ListUpcomingRepublishes extends Ability {
 					function ( $row ) {
 						return array(
 							'rule'   => Helpers::source_info( 'rule:' . (int) $row['object_id'] ),
-							'run_at' => self::iso( $row['run_at_gmt'] ),
+							'run_at' => Helpers::iso( $row['run_at_gmt'] ),
 							'state'  => (string) $row['state'],
 						);
 					},

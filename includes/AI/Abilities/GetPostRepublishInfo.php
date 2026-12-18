@@ -151,7 +151,7 @@ final class GetPostRepublishInfo extends Ability {
 		$entries = array();
 		foreach ( (array) $result['rows'] as $row ) {
 			$entries[] = array(
-				'at'      => self::iso( isset( $row['created_at_gmt'] ) ? $row['created_at_gmt'] : '' ),
+				'at'      => Helpers::iso( isset( $row['created_at_gmt'] ) ? $row['created_at_gmt'] : '' ),
 				'event'   => isset( $row['event'] ) ? (string) $row['event'] : '',
 				'ok'      => ! isset( $row['level'] ) || (int) $row['level'] < 3,
 				// Log lines can name e-mail recipients; they are not needed here.

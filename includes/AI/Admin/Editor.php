@@ -9,7 +9,7 @@
  *  - Premium: a caption helper at the end of the RevivePress metabox's
  *    Social sharing panel.
  *
- * Shown on the post types and to the roles chosen on RevivePress → AI →
+ * Shown on the post types and to the roles chosen on RevivePress → AI Tools →
  * In the Editor, to users who can edit the post, and only on cores with the AI client (WordPress 7.0+).
  * When no provider is connected, administrators see one muted "connect a
  * provider" notice instead of the buttons; everyone else sees nothing.
@@ -26,11 +26,13 @@ use RevivePress\AI\Support;
 use RevivePress\AI\Generation\Client;
 use RevivePress\AI\Generation\Writer;
 use RevivePress\Helpers\HelperFunctions;
+use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 /**
  * Editor integration of the writing helpers.
  */
 final class Editor {
+    use Hooker;
     use HelperFunctions;
     /**
      * Script and style handle.
@@ -49,10 +51,11 @@ final class Editor {
         }
         \add_action( 'admin_enqueue_scripts', array($this, 'enqueue'), 20 );
         // Classic editor: a tab of the RevivePress AI box (AI\Admin\EditorBox).
+        // 20: the first tab; tabs keep the filter order.
         \add_filter(
             'revivepress/ai/editor_box/sections',
             array($this, 'add_section'),
-            10,
+            20,
             2
         );
         \add_action( 'revivepress/post_social_panel', array($this, 'social_panel') );
@@ -69,7 +72,7 @@ final class Editor {
         if ( !$post instanceof \WP_Post || !Support::has_ai_client() ) {
             return false;
         }
-        // RevivePress → AI → In the Editor: post types and roles, in both editors.
+        // RevivePress → AI Tools → In the Editor: post types and roles, in both editors.
         $applies = EditorBox::allows( $post );
         /**
          * Filters whether the "Write with AI" helpers show for a post.
@@ -79,7 +82,7 @@ final class Editor {
          * @param bool     $applies Whether they show.
          * @param \WP_Post $post    Post being edited.
          */
-        return (bool) \apply_filters( 'revivepress/ai/editor_enabled', $applies, $post );
+        return (bool) $this->do_filter( 'ai/editor_enabled', $applies, $post );
     }
 
     /**
@@ -116,16 +119,23 @@ final class Editor {
         }
         $block = \function_exists( 'use_block_editor_for_post' ) && \use_block_editor_for_post( $post );
         $deps = ( $block ? array(
+            'clipboard',
             'wp-api-fetch',
             'wp-blocks',
             'wp-components',
             'wp-data',
             'wp-editor',
             'wp-element',
+            'wp-escape-html',
             'wp-i18n',
             'wp-notices',
             'wp-plugins'
-        ) : array('wp-api-fetch', 'wp-i18n') );
+        ) : array(
+            'clipboard',
+            'wp-api-fetch',
+            'wp-escape-html',
+            'wp-i18n'
+        ) );
         $script = ( \defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? 'ai-editor.js' : 'ai-editor.min.js' );
         if ( !\file_exists( REVIVEPRESS_PATH . 'assets/js/' . $script ) ) {
             $script = 'ai-editor.js';
@@ -192,7 +202,6 @@ final class Editor {
         $sections['write'] = array(
             'label'  => \__( 'Write with AI', 'wp-auto-republish' ),
             'icon'   => 'edit',
-            'order'  => 20,
             'render' => array($this, 'render_metabox'),
         );
         return $sections;
