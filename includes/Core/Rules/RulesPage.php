@@ -235,6 +235,16 @@ class RulesPage {
             ( $js_ver ? $js_ver : REVIVEPRESS_VERSION ),
             true
         );
+        // Strings with a translators comment are set here, not inside the array:
+        // the free build's code printer drops comments on array items.
+        /* translators: %s: number of enabled (live) rules. */
+        $live_format = \__( '%s live', 'wp-auto-republish' );
+        /* translators: %s: rule name from the file being imported. */
+        $import_confirm = \__( 'Import “%s” as a new rule? It is created disabled so you can review it first.', 'wp-auto-republish' );
+        /* translators: %s: number of posts picked on each run. */
+        $nav_per_run = \__( '%s per run', 'wp-auto-republish' );
+        /* translators: %s: number of social accounts selected for the rule (2 or more). */
+        $nav_accounts = \__( '%s accounts', 'wp-auto-republish' );
         \wp_localize_script( 'revivepress', 'rvpRulesL10n', array(
             'ajaxurl'  => \admin_url( 'admin-ajax.php' ),
             'security' => \wp_create_nonce( 'rvp_admin_nonce' ),
@@ -262,7 +272,7 @@ class RulesPage {
                 'ai_change'           => \__( 'Type the change you want first.', 'wp-auto-republish' ),
                 'ai_you_asked'        => \__( 'You asked:', 'wp-auto-republish' ),
                 'types_required'      => \__( 'Select at least one post type — otherwise no posts can be picked.', 'wp-auto-republish' ),
-                'live_format'         => \__( '%s live', 'wp-auto-republish' ),
+                'live_format'         => $live_format,
                 'saving'              => \__( 'Saving…', 'wp-auto-republish' ),
                 'save_rule'           => \__( 'Save Rule', 'wp-auto-republish' ),
                 'duplicate_rule'      => \__( 'Duplicate', 'wp-auto-republish' ),
@@ -272,7 +282,7 @@ class RulesPage {
                 'on_date_required'    => \__( 'Pick a date for this schedule.', 'wp-auto-republish' ),
                 'past_on_date'        => \__( 'Selected date and time cannot be in the past.', 'wp-auto-republish' ),
                 'end_on_required'     => \__( 'Select an end date.', 'wp-auto-republish' ),
-                'import_confirm'      => \__( 'Import “%s” as a new rule? It is created disabled so you can review it first.', 'wp-auto-republish' ),
+                'import_confirm'      => $import_confirm,
                 'import_invalid'      => \__( 'That file is not valid JSON.', 'wp-auto-republish' ),
                 'import_wrong_format' => \__( 'That file is not a RevivePress rule export.', 'wp-auto-republish' ),
                 'import_unreadable'   => \__( 'That file could not be read.', 'wp-auto-republish' ),
@@ -280,12 +290,12 @@ class RulesPage {
                 'past_end_date'       => \__( 'End date cannot be in the past.', 'wp-auto-republish' ),
                 'nav_off'             => \__( 'Off', 'wp-auto-republish' ),
                 'nav_no_types'        => \__( 'No post types', 'wp-auto-republish' ),
-                'nav_per_run'         => \__( '%s per run', 'wp-auto-republish' ),
+                'nav_per_run'         => $nav_per_run,
                 'nav_all_per_run'     => \__( 'all eligible per run', 'wp-auto-republish' ),
                 'nav_evergreen'       => \__( 'Evergreen picks', 'wp-auto-republish' ),
                 'nav_no_accounts'     => \__( 'No accounts', 'wp-auto-republish' ),
                 'nav_account'         => \__( '1 account', 'wp-auto-republish' ),
-                'nav_accounts'        => \__( '%s accounts', 'wp-auto-republish' ),
+                'nav_accounts'        => $nav_accounts,
             ),
         ) );
     }
@@ -4397,14 +4407,19 @@ class RulesPage {
             case 'after':
                 $number = ( isset( $sched['after']['number'] ) ? (int) $sched['after']['number'] : 1 );
                 $unit = ( isset( $sched['after']['unit'] ) ? $sched['after']['unit'] : 'days' );
-                $once = array(
-                    'minutes' => \_n_noop( 'Once after %s minute', 'Once after %s minutes', 'wp-auto-republish' ),
-                    'hours'   => \_n_noop( 'Once after %s hour', 'Once after %s hours', 'wp-auto-republish' ),
-                    'days'    => \_n_noop( 'Once after %s day', 'Once after %s days', 'wp-auto-republish' ),
-                    'weeks'   => \_n_noop( 'Once after %s week', 'Once after %s weeks', 'wp-auto-republish' ),
-                    'months'  => \_n_noop( 'Once after %s month', 'Once after %s months', 'wp-auto-republish' ),
-                    'years'   => \_n_noop( 'Once after %s year', 'Once after %s years', 'wp-auto-republish' ),
-                );
+                $once = array();
+                /* translators: %s: number of minutes. */
+                $once['minutes'] = \_n_noop( 'Once after %s minute', 'Once after %s minutes', 'wp-auto-republish' );
+                /* translators: %s: number of hours. */
+                $once['hours'] = \_n_noop( 'Once after %s hour', 'Once after %s hours', 'wp-auto-republish' );
+                /* translators: %s: number of days. */
+                $once['days'] = \_n_noop( 'Once after %s day', 'Once after %s days', 'wp-auto-republish' );
+                /* translators: %s: number of weeks. */
+                $once['weeks'] = \_n_noop( 'Once after %s week', 'Once after %s weeks', 'wp-auto-republish' );
+                /* translators: %s: number of months. */
+                $once['months'] = \_n_noop( 'Once after %s month', 'Once after %s months', 'wp-auto-republish' );
+                /* translators: %s: number of years. */
+                $once['years'] = \_n_noop( 'Once after %s year', 'Once after %s years', 'wp-auto-republish' );
                 if ( !isset( $once[$unit] ) ) {
                     return sprintf( 
                         /* translators: 1: number, 2: unit. */
@@ -4435,14 +4450,19 @@ class RulesPage {
                     'monthly' => \__( 'Every month', 'wp-auto-republish' ),
                     'yearly'  => \__( 'Every year', 'wp-auto-republish' ),
                 );
-                $each = array(
-                    'minutes' => \_n_noop( 'Every %s minute', 'Every %s minutes', 'wp-auto-republish' ),
-                    'hourly'  => \_n_noop( 'Every %s hour', 'Every %s hours', 'wp-auto-republish' ),
-                    'daily'   => \_n_noop( 'Every %s day', 'Every %s days', 'wp-auto-republish' ),
-                    'weekly'  => \_n_noop( 'Every %s week', 'Every %s weeks', 'wp-auto-republish' ),
-                    'monthly' => \_n_noop( 'Every %s month', 'Every %s months', 'wp-auto-republish' ),
-                    'yearly'  => \_n_noop( 'Every %s year', 'Every %s years', 'wp-auto-republish' ),
-                );
+                $each = array();
+                /* translators: %s: number of minutes between runs. */
+                $each['minutes'] = \_n_noop( 'Every %s minute', 'Every %s minutes', 'wp-auto-republish' );
+                /* translators: %s: number of hours between runs. */
+                $each['hourly'] = \_n_noop( 'Every %s hour', 'Every %s hours', 'wp-auto-republish' );
+                /* translators: %s: number of days between runs. */
+                $each['daily'] = \_n_noop( 'Every %s day', 'Every %s days', 'wp-auto-republish' );
+                /* translators: %s: number of weeks between runs. */
+                $each['weekly'] = \_n_noop( 'Every %s week', 'Every %s weeks', 'wp-auto-republish' );
+                /* translators: %s: number of months between runs. */
+                $each['monthly'] = \_n_noop( 'Every %s month', 'Every %s months', 'wp-auto-republish' );
+                /* translators: %s: number of years between runs. */
+                $each['yearly'] = \_n_noop( 'Every %s year', 'Every %s years', 'wp-auto-republish' );
                 if ( !isset( $each[$repeats] ) ) {
                     return sprintf( 
                         /* translators: 1: interval count, 2: frequency. */
