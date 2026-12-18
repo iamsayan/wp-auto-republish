@@ -291,7 +291,12 @@ final class ScheduleStore {
 	 * @param string $object_type post|rule.
 	 * @param int    $object_id   Object ID.
 	 * @param array  $fields      Column values to set.
-	 * @param string $expect_state Optional: only update when the current state matches.
+	 * @param string|array $expect_state Optional: only update when the current
+	 *                                   state matches; or (since 2.1.2) an
+	 *                                   array of column => value the row must
+	 *                                   still hold (compare-and-set). With an
+	 *                                   array, an empty array is returned when
+	 *                                   the row changed meanwhile.
 	 *
 	 * @return array The resulting row (empty array when no row matched).
 	 */
@@ -322,12 +327,19 @@ final class ScheduleStore {
 		$values[] = $object_type;
 		$values[] = $object_id;
 
-		if ( null !== $expect_state ) {
-			$where .= ' AND state = %s';
-			$values[] = (string) $expect_state;
+		$expect = is_array( $expect_state ) ? $expect_state : ( null !== $expect_state ? array( 'state' => $expect_state ) : array() );
+
+		foreach ( $expect as $column => $value ) {
+			if ( ! in_array( $column, $allowed, true ) ) {
+				continue;
+			}
+
+			$is_string = in_array( $column, $strings, true );
+			$where    .= " AND {$column} = " . ( $is_string ? '%s' : '%d' );
+			$values[]  = $is_string ? (string) $value : (int) $value;
 		}
 
-		$wpdb->query(
+		$affected = $wpdb->query(
 			$wpdb->prepare(
 				'UPDATE ' . self::table() . ' SET ' . implode( ', ', $sets ) . ' WHERE ' . $where, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				$values
@@ -335,6 +347,26 @@ final class ScheduleStore {
 		);
 
 		$row = self::row( $object_type, $object_id );
+
+		if ( is_array( $expect_state ) && ! $affected ) {
+			// Nothing changed: either the row moved on (lost the race) or it
+			// already held these values. Only the latter is a success.
+			foreach ( $fields as $column => $value ) {
+				if ( ! $row || ( isset( $row[ $column ] ) && (string) $row[ $column ] !== (string) $value ) ) {
+					return array();
+				}
+			}
+
+			// A true no-op also means the row matched the expectation: an
+			// expected value that differs from the new one cannot have been
+			// there (another writer set these values), and an expected
+			// column left unchanged must still hold it.
+			foreach ( $expect as $column => $value ) {
+				if ( array_key_exists( $column, $fields ) ? (string) $fields[ $column ] !== (string) $value : ( isset( $row[ $column ] ) && (string) $row[ $column ] !== (string) $value ) ) {
+					return array();
+				}
+			}
+		}
 
 		if ( $row && isset( $fields['state'] ) ) {
 			self::sync_state_meta( $object_type, $object_id, $row['state'] );
@@ -396,6 +428,53 @@ final class ScheduleStore {
 		}
 
 		return $row;
+	}
+
+	/**
+	 * Failed rows last written before a time.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @param int $before UTC epoch.
+	 * @param int $limit  Maximum rows.
+	 *
+	 * @return array[]
+	 */
+	public static function failed_before( $before, $limit = 100 ) {
+		global $wpdb;
+
+		return self::fetch_rows(
+			$wpdb->prepare(
+				'SELECT * FROM ' . self::table() . ' WHERE state = %s AND updated_gmt < %d LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				self::FAILED,
+				(int) $before,
+				max( 1, (int) $limit )
+			)
+		);
+	}
+
+	/**
+	 * Rows marked pending (active/queued) that have no run time: left by an
+	 * interrupted write, they would never run and their post would stay
+	 * excluded from every rule.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @param int $limit Maximum rows.
+	 *
+	 * @return array[]
+	 */
+	public static function unscheduled( $limit = 100 ) {
+		global $wpdb;
+
+		return self::fetch_rows(
+			$wpdb->prepare(
+				'SELECT * FROM ' . self::table() . ' WHERE state IN (%s, %s) AND run_at_gmt = 0 LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				self::ACTIVE,
+				self::QUEUED,
+				max( 1, (int) $limit )
+			)
+		);
 	}
 
 	/**

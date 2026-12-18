@@ -78,8 +78,44 @@ final class Manager {
 			return null;
 		}
 
-		$now    = Clock::now();
-		$run_at = Recurrence::first( $config, $now );
+		$now = Clock::now();
+
+		// A rule keeps counting its runs across saves (the builder resets
+		// the count when the schedule changes), so a series that already
+		// ended after N runs stays ended. A post's schedule saved in the
+		// editor is a new series and counts from zero (see below).
+		$rule        = 'rule' === $object_type ? RuleStore::get( $object_id ) : null;
+		$occurrences = $rule ? (int) $rule['occurrences'] : 0;
+
+		$run_at = Recurrence::first( $config, $now, $occurrences );
+
+		/**
+		 * Filters a slot the series has already used up (a run moved earlier
+		 * in the content calendar ran in its place): a repeating schedule
+		 * starts after it instead of running that occurrence again.
+		 *
+		 * @since 2.1.2
+		 *
+		 * @param int    $after       0 (no override).
+		 * @param string $object_type post|rule.
+		 * @param int    $object_id   Object ID.
+		 */
+		$after = (int) $this->do_filter( 'enable_after', 0, $object_type, $object_id );
+		if ( null !== $run_at && $after > $now && $run_at <= $after && Config::is_recurring( $config ) ) {
+			$run_at = Recurrence::next( $config, $after, $occurrences );
+		}
+
+		// A rule's one-time date that has already run stays finished:
+		// re-enabling the rule, "Regenerate schedule" or an update that
+		// keeps the date must not run it again a minute later.
+		if ( null !== $run_at && $rule && isset( $config['mode'] ) && 'date' === $config['mode'] ) {
+			// Only while the run count stands: saving a changed schedule
+			// resets it, so a newly chosen date runs even if it is earlier
+			// than the last run.
+			if ( (int) $rule['occurrences'] > 0 && (int) $rule['last_run_gmt'] >= $run_at ) {
+				$run_at = null;
+			}
+		}
 
 		if ( null === $run_at ) {
 			// Custom list exhausted or an unschedulable config.
@@ -95,6 +131,10 @@ final class Manager {
 		$row = $this->arm( $object_type, $object_id, $run_at, self::mode_for( $config ), 0, $source );
 
 		if ( $row && 'post' === $object_type ) {
+			// The row's count also holds earlier rule and manual runs of the
+			// post; "end after N runs" of this schedule starts from zero.
+			$row = ScheduleStore::update( 'post', $object_id, array( 'occurrences' => 0 ) );
+
 			$this->log( $object_id, array(
 				'action' => 'single_cron',
 				'info'   => sprintf(
@@ -174,9 +214,13 @@ final class Manager {
 	 * @param int    $occurrences Executed occurrence count (already incremented).
 	 * @param string $source      Scheduling source (posts).
 	 *
+	 * @param bool   $finish      Apply the series' "when finished" status when
+	 *                            it ends (since 2.1.2; false after a run that
+	 *                            did not republish).
+	 *
 	 * @return array|null Row when re-armed, null when the series finished.
 	 */
-	public function re_arm( $object_type, $object_id, array $config, $occurrences, $source = '' ) {
+	public function re_arm( $object_type, $object_id, array $config, $occurrences, $source = '', $finish = true ) {
 		$object_type = ScheduleStore::sanitize_type( $object_type );
 		$object_id   = (int) $object_id;
 
@@ -205,7 +249,10 @@ final class Manager {
 
 		if ( null === $next ) {
 			$this->disable( $object_type, $object_id );
-			$this->finish_series( $object_type, $object_id, $config );
+
+			if ( $finish ) {
+				$this->finish_series( $object_type, $object_id, $config );
+			}
 
 			return null;
 		}
@@ -240,6 +287,15 @@ final class Manager {
 
 		$action_id = (int) $row['action_id'];
 
+		// Every write below is compare-and-set against the row as it was
+		// read: a worker may have run (or re-armed) the object meanwhile,
+		// and a blind write would bring a finished row back as pending.
+		$expect = array(
+			'state'      => $row['state'],
+			'action_id'  => $action_id,
+			'run_at_gmt' => (int) $row['run_at_gmt'],
+		);
+
 		if ( $action_id > 0 ) {
 			if ( ! $verify_exists || $this->scheduler->exists( $object_type, $object_id, $source ) ) {
 				// Action exists; make sure the row reflects the queued state.
@@ -247,7 +303,7 @@ final class Manager {
 					ScheduleStore::update( $object_type, $object_id, array(
 						'state'     => ScheduleStore::QUEUED,
 						'action_id' => $action_id,
-					) );
+					), $expect );
 				}
 
 				return true;
@@ -255,10 +311,15 @@ final class Manager {
 
 			// The recorded action was lost (DB restore, external cleanup,
 			// AS retention). Disarm the stale pointer; recreation follows.
-			ScheduleStore::update( $object_type, $object_id, array(
+			if ( ! ScheduleStore::update( $object_type, $object_id, array(
 				'state'     => ScheduleStore::ACTIVE,
 				'action_id' => 0,
-			) );
+			), $expect ) ) {
+				return false; // The row moved on meanwhile.
+			}
+
+			$expect['state']     = ScheduleStore::ACTIVE;
+			$expect['action_id'] = 0;
 		}
 
 		$new_id = $this->create_or_find_action( $object_type, $object_id, (int) $row['run_at_gmt'], $source );
@@ -269,12 +330,12 @@ final class Manager {
 			return false;
 		}
 
-		ScheduleStore::update( $object_type, $object_id, array(
+		// If the row moved on meanwhile, the new action finds nothing to
+		// claim and completes as a no-op.
+		return (bool) ScheduleStore::update( $object_type, $object_id, array(
 			'state'     => ScheduleStore::QUEUED,
 			'action_id' => (int) $new_id,
-		) );
-
-		return true;
+		), $expect );
 	}
 
 	/**
@@ -394,12 +455,19 @@ final class Manager {
 			return;
 		}
 
+		// Never take a post out of the Trash (or touch an unsaved one).
+		$current = \get_post_status( (int) $post_id );
+		if ( ! $current || in_array( $current, array( 'trash', 'auto-draft' ), true ) ) {
+			return;
+		}
+
 		// This runs from Action Scheduler (no user), where kses is active:
 		// re-saving the post would strip iframes/scripts from its content.
 		SaveFilters::suspend( function () use ( $post_id, $status ) {
 			return \wp_update_post( array(
-				'ID'          => (int) $post_id,
-				'post_status' => $status,
+				'ID'            => (int) $post_id,
+				'post_status'   => $status,
+				'page_template' => '', // Keep the stored template (see StrategyUpdate::execute()).
 			) );
 		} );
 	}

@@ -145,8 +145,8 @@ final class SuggestTitles extends Ability {
 	}
 
 	/**
-	 * `edit_post` on the post the input names (shared by the writing
-	 * abilities).
+	 * `edit_post` on the post the input names, plus the editor AI limits
+	 * (shared by the writing abilities).
 	 *
 	 * @param array $input Input.
 	 *
@@ -161,6 +161,14 @@ final class SuggestTitles extends Ability {
 
 		if ( ! \current_user_can( 'edit_post', $post->ID ) ) {
 			return self::error( 'ai_forbidden', \__( 'You are not allowed to edit this post.', 'wp-auto-republish' ), 403 );
+		}
+
+		// Same limits as the editor's AI box (Write with AI switch, In the
+		// Editor roles and post types); people who manage RevivePress keep
+		// access for the Assistant.
+		if ( ! \current_user_can( \RevivePress\AI\Support::manage_capability() )
+			&& ( ! \RevivePress\AI\Settings::get( 'writer_enabled' ) || ! \RevivePress\AI\Admin\EditorBox::allows( $post ) ) ) {
+			return self::error( 'ai_not_allowed', \__( 'AI writing is not turned on for you or for this post type.', 'wp-auto-republish' ), 403 );
 		}
 
 		return true;

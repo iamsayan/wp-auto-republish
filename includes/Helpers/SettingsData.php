@@ -95,4 +95,24 @@ trait SettingsData
 
 		return ( isset( $settings[ $key ] ) && ! empty( $settings[ $key ] ) ) ? $settings[ $key ] : $default;
 	}
+
+	/**
+	 * A text setting as saved, where an emptied field stays empty; the
+	 * default applies only until the setting is first saved.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @param string $key Setting key.
+	 *
+	 * @return string
+	 */
+	public function get_text( $key ) {
+		$settings = get_option( 'wpar_plugin_settings' );
+
+		if ( is_array( $settings ) && isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ) {
+			return (string) $settings[ $key ];
+		}
+
+		return (string) Defaults::get( $key, '' );
+	}
 }

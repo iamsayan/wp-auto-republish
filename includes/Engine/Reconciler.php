@@ -80,6 +80,10 @@ final class Reconciler {
 			$this->scan_lost_actions();
 		} );
 
+		$this->guarded( 'unscheduled', function () {
+			$this->release_unscheduled();
+		} );
+
 		$this->guarded( 'prune', function () {
 			ScheduleStore::prune( $this->batch_size() );
 		} );
@@ -126,15 +130,34 @@ final class Reconciler {
 
 			$attempt = (int) $row['attempt'] + 1;
 
+			// Only act on the row as read: two passes (or the worker itself,
+			// finishing late) must not both write it.
+			$expect = array(
+				'state'     => ScheduleStore::RUNNING,
+				'lease_gmt' => (int) $row['lease_gmt'],
+			);
+
 			if ( $attempt > Runner::MAX_ATTEMPTS ) {
-				// A worker keeps crashing on this object; stop the loop.
+				// A worker keeps crashing on this occurrence. A recurring
+				// series (rule or post) skips it and continues with its next
+				// one, as after any failed run; a one-time run stops here.
+				$source = (string) $row['source'];
+				$config = $this->manager->resolve_run_config( $object_type, $object_id, $source );
+
+				if ( is_array( $config ) && Config::is_recurring( $config ) ) {
+					if ( ScheduleStore::update( $object_type, $object_id, array( 'state' => ScheduleStore::ACTIVE, 'attempt' => 0, 'lease_gmt' => 0 ), $expect ) ) {
+						$this->manager->re_arm( $object_type, $object_id, $config, (int) $row['occurrences'], $source, false );
+					}
+					continue;
+				}
+
 				ScheduleStore::update( $object_type, $object_id, array(
 					'state'      => ScheduleStore::FAILED,
 					'run_at_gmt' => 0,
 					'action_id'  => 0,
 					'attempt'    => $attempt,
 					'lease_gmt'  => 0,
-				) );
+				), $expect );
 				continue;
 			}
 
@@ -146,7 +169,7 @@ final class Reconciler {
 			$this->recreate_action( $object_type, $object_id, array(
 				'attempt'   => $attempt,
 				'lease_gmt' => 0,
-			) );
+			), $expect );
 		}
 	}
 
@@ -159,14 +182,16 @@ final class Reconciler {
 	 * @param string $object_type post|rule.
 	 * @param int    $object_id   Object ID.
 	 * @param array  $fields      Extra columns to reset in the same write.
+	 * @param array  $expect      Column values the row must still hold
+	 *                            (compare-and-set; since 2.1.2).
 	 *
 	 * @return void
 	 */
-	private function recreate_action( $object_type, $object_id, array $fields = array() ) {
+	private function recreate_action( $object_type, $object_id, array $fields = array(), array $expect = array() ) {
 		$row = ScheduleStore::update( $object_type, $object_id, array_merge( array(
 			'state'     => ScheduleStore::ACTIVE,
 			'action_id' => 0,
-		), $fields ) );
+		), $fields ), $expect ? $expect : null );
 
 		// update() already re-reads the row; no second lookup needed.
 		if ( $row ) {
@@ -188,18 +213,30 @@ final class Reconciler {
 		$config  = $this->manager->resolve_run_config( $object_type, $object_id, $source );
 		$enabled = is_array( $config ) && Config::is_enabled( $config );
 
+		$expect = array(
+			'state'     => ScheduleStore::RUNNING,
+			'lease_gmt' => (int) $row['lease_gmt'],
+		);
+
 		if ( $enabled && Config::is_recurring( $config ) ) {
-			ScheduleStore::update( $object_type, $object_id, array( 'state' => ScheduleStore::ACTIVE, 'lease_gmt' => 0 ) );
-			$this->manager->re_arm( $object_type, $object_id, $config, (int) $row['occurrences'], $source );
+			if ( ScheduleStore::update( $object_type, $object_id, array( 'state' => ScheduleStore::ACTIVE, 'lease_gmt' => 0 ), $expect ) ) {
+				// A rule counts its runs in the rules table (RuleStore::mark_run()).
+				$rule        = 'rule' === $object_type ? \RevivePress\Core\Rules\RuleStore::get( $object_id ) : null;
+				$occurrences = $rule ? (int) $rule['occurrences'] : (int) $row['occurrences'];
+
+				$this->manager->re_arm( $object_type, $object_id, $config, $occurrences, $source );
+			}
 			return;
 		}
 
-		ScheduleStore::update( $object_type, $object_id, array(
+		if ( ! ScheduleStore::update( $object_type, $object_id, array(
 			'state'      => ScheduleStore::IDLE,
 			'run_at_gmt' => 0,
 			'action_id'  => 0,
 			'lease_gmt'  => 0,
-		) );
+		), $expect ) ) {
+			return;
+		}
 
 		if ( 'post' === $object_type && $enabled ) {
 			$this->do_action( 'schedule_finished', $object_type, $object_id, $config );
@@ -218,6 +255,33 @@ final class Reconciler {
 
 		foreach ( $rows as $row ) {
 			$this->manager->ensure_action( $row );
+		}
+	}
+
+	/**
+	 * Release rows that would otherwise keep a post out of every rule:
+	 * failed rows older than a week, and rows marked pending that have no
+	 * run time (left by an interrupted write), which never run.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @return void
+	 */
+	private function release_unscheduled() {
+		// A failed run is retried by nothing; after a week the post may be
+		// picked by its rules again (they skip failed posts meanwhile).
+		foreach ( ScheduleStore::failed_before( Clock::now() - WEEK_IN_SECONDS, $this->batch_size() ) as $row ) {
+			ScheduleStore::update( (string) $row['object_type'], (int) $row['object_id'], array( 'state' => ScheduleStore::IDLE ), array( 'state' => ScheduleStore::FAILED ) );
+		}
+
+		foreach ( ScheduleStore::unscheduled( $this->batch_size() ) as $row ) {
+			ScheduleStore::update( (string) $row['object_type'], (int) $row['object_id'], array(
+				'state'     => ScheduleStore::IDLE,
+				'action_id' => 0,
+			), array(
+				'state'      => $row['state'],
+				'run_at_gmt' => 0,
+			) );
 		}
 	}
 
@@ -256,7 +320,10 @@ final class Reconciler {
 			if ( (int) $row['action_id'] > 0 && ! $this->manager->scheduler->exists( $object_type, $object_id, (string) $row['source'] ) ) {
 				// Lost action: drop the stale pointer so the action is
 				// recreated at the row's configured time.
-				$this->recreate_action( $object_type, $object_id );
+				$this->recreate_action( $object_type, $object_id, array(), array(
+					'state'     => ScheduleStore::QUEUED,
+					'action_id' => (int) $row['action_id'],
+				) );
 			}
 		}
 	}

@@ -14,7 +14,8 @@
  * Access (checked in this order):
  *  1. `Origin`, when sent, must be this site (DNS-rebinding guard) → 403.
  *  2. MCP must be turned on in RevivePress → AI Tools → 403.
- *  3. Failed-auth lockout per IP → 429 + Retry-After.
+ *  3. Failed-auth lockout per IP → 429 + Retry-After, for failed
+ *     credentials only (a valid one is never refused).
  *  4. A credential: Application Password or OAuth bearer (see Auth); cookie
  *     sessions are refused → 401 + WWW-Authenticate pointing at the
  *     protected resource metadata.
@@ -150,18 +151,18 @@ final class Server {
 			return self::rpc_error( null, self::FORBIDDEN, 'The RevivePress MCP server is turned off. A site administrator can turn it on under RevivePress → AI Tools.', 403 );
 		}
 
-		// 3 + 4. Credential.
+		// 3 + 4. Credential. A valid token or Application Password is never
+		// refused by the failed-attempt lockout (2.1.2): many users can share
+		// one egress IP, so only further failures from that address get 429.
 		$auth = Auth::context();
-		$ip   = RateLimiter::ip();
 
-		if ( \in_array( $auth['type'], array( 'oauth', 'app_password', 'invalid_bearer' ), true ) ) {
+		if ( 'invalid_bearer' === $auth['type'] ) {
+			$ip   = RateLimiter::ip();
 			$wait = RateLimiter::blocked_for( 'auth', $ip );
 			if ( $wait ) {
 				return self::too_many( $wait );
 			}
-		}
 
-		if ( 'invalid_bearer' === $auth['type'] ) {
 			RateLimiter::hit( 'auth', $ip );
 			return self::unauthorized( 'The access token is invalid or expired.', 'invalid_token' );
 		}

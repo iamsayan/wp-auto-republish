@@ -459,6 +459,28 @@ final class Config {
     }
 
     /**
+     * Whether a saved schedule starts a new series, so "End after N runs"
+     * and the "already ran" guard of a one-time date count from zero.
+     * A one-time date is new only when its date or time changes.
+     *
+     * @since 2.1.2
+     *
+     * @param array $old Stored schedule.
+     * @param array $new Saved schedule.
+     *
+     * @return bool
+     */
+    public static function starts_new_series( array $old, array $new ) {
+        $old = self::sanitize( $old );
+        $new = self::sanitize( $new );
+        if ( 'date' === $new['mode'] && 'date' === $old['mode'] ) {
+            return (string) $old['on_date'] !== (string) $new['on_date'] || self::to_hhmm( $old['at_time'] ) !== self::to_hhmm( $new['at_time'] );
+        }
+        return $old != $new;
+        // phpcs:ignore Universal.Operators.StrictComparisons -- key order may differ.
+    }
+
+    /**
      * Whether a mode produces occurrences indefinitely (needs re-arming).
      *
      * @param array $config Normalized config.

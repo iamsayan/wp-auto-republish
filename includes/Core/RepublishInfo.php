@@ -64,7 +64,7 @@ class RepublishInfo {
         }
         // WordPress date and time formats, unless premium overrides them.
         $format = Clock::display_format();
-        $wpar_text = wp_kses_post( $this->get_data( 'wpar_republish_position_text' ) );
+        $wpar_text = wp_kses_post( $this->get_text( 'wpar_republish_position_text' ) );
         $local_date = date_i18n( $this->do_filter( 'published_date_format', $format ), $original_ts );
         $dateline = '<p id="rvp-pubdate">';
         $dateline .= '<span class="rvp-label">' . $wpar_text . '</span><span>' . esc_html( $local_date ) . '</span>';

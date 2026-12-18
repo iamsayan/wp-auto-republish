@@ -79,13 +79,20 @@ final class Scheduler {
 			return 0;
 		}
 
-		$action_id = \as_schedule_single_action(
-			max( 1, (int) $run_at_utc ),
-			self::hook_for( $object_type ),
-			self::args_for( $object_type, $object_id, $source ),
-			self::GROUP,
-			(bool) $unique
-		);
+		// Action Scheduler throws on a database error (deadlock, lock
+		// timeout, missing table). The row stays armed and the reconciler
+		// creates the action on its next pass.
+		try {
+			$action_id = \as_schedule_single_action(
+				max( 1, (int) $run_at_utc ),
+				self::hook_for( $object_type ),
+				self::args_for( $object_type, $object_id, $source ),
+				self::GROUP,
+				(bool) $unique
+			);
+		} catch ( \Throwable $e ) {
+			$action_id = 0;
+		}
 
 		return (int) $action_id;
 	}

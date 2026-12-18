@@ -333,6 +333,7 @@ class TranslationSync {
                 }
                 $ctx = array(
                     'run_at_utc'     => $epoch,
+                    'exact_utc'      => $epoch,
                     'position'       => 'one',
                     'statuses'       => array('publish'),
                     'rule'           => $this->rule_for( $rule, $post_id, $source_id ),

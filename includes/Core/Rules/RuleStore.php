@@ -20,6 +20,7 @@ use RevivePress\Engine\Schedule\Config;
 use RevivePress\Engine\TableSelfHeal;
 use RevivePress\Core\Premium\SocialSelection;
 use RevivePress\Helpers\Hooker;
+use RevivePress\AI\Abilities\Helpers;
 defined( 'ABSPATH' ) || exit;
 /**
  * Rule store: CRUD, config sanitization and legacy migration for the
@@ -424,6 +425,88 @@ final class RuleStore {
     }
 
     /**
+     * Taxonomies a rule may filter by on this build.
+     *
+     * Custom taxonomies are premium: the free build only filters by post
+     * categories and tags.
+     *
+     * @since 2.1.2
+     *
+     * @return string[]|null Taxonomy names, or null for every taxonomy (premium).
+     */
+    public static function allowed_taxonomies() {
+        $allowed = array('category', 'post_tag');
+        return $allowed;
+    }
+
+    /**
+     * Whether a stored "{taxonomy}|{term_id}" value may be used by a rule on
+     * this build (see allowed_taxonomies()).
+     *
+     * @since 2.1.2
+     *
+     * @param mixed $value Taxonomy term value.
+     *
+     * @return bool
+     */
+    public static function is_allowed_term( $value ) {
+        $value = (string) $value;
+        if ( '' === $value ) {
+            return false;
+        }
+        $allowed = self::allowed_taxonomies();
+        if ( null === $allowed ) {
+            return true;
+        }
+        // Same parsing as HelperFunctions::process_taxonomy(): a legacy
+        // "{post_type}|{taxonomy}|{term_id}" value leads with the post type.
+        $parts = explode( '|', $value );
+        if ( \count( $parts ) > 2 ) {
+            array_shift( $parts );
+        }
+        return \in_array( $parts[0], $allowed, true );
+    }
+
+    /**
+     * Normalize the "exclude posts published before" date to `d/m/Y`.
+     *
+     * Accepts `d/m/Y` with or without leading zeros (`j/n/Y`) and `Y-m-d`
+     * (date inputs, imports, AI drafts). Anything that is not a real
+     * calendar date gives ''.
+     *
+     * @since 2.1.2
+     *
+     * @param mixed $value Raw date.
+     *
+     * @return string `d/m/Y` or ''.
+     */
+    private static function sanitize_exclude_before( $value ) {
+        $value = ( is_scalar( $value ) ? trim( (string) $value ) : '' );
+        if ( '' === $value ) {
+            return '';
+        }
+        if ( preg_match( '#^(\\d{4})-(\\d{1,2})-(\\d{1,2})$#', $value, $m ) ) {
+            list( , $year, $month, $day ) = $m;
+        } elseif ( preg_match( '#^(\\d{1,2})/(\\d{1,2})/(\\d{4})$#', $value, $m ) ) {
+            list( , $day, $month, $year ) = $m;
+        } else {
+            return '';
+        }
+        $day = (int) $day;
+        $month = (int) $month;
+        $year = (int) $year;
+        if ( $year < 1 || !checkdate( $month, $day, $year ) ) {
+            return '';
+        }
+        return sprintf(
+            '%02d/%02d/%04d',
+            $day,
+            $month,
+            $year
+        );
+    }
+
+    /**
      * Sanitize the full rule config.
      *
      * @param array $config Raw config.
@@ -484,10 +567,10 @@ final class RuleStore {
             'woo'               => self::woo_defaults(),
             'schedule'          => Config::defaults(),
         );
-        // Post types: intersect with public post types.
-        $available = \get_post_types( array(
-            'public' => true,
-        ), 'names' );
+        // Post types: the types this build works with (free: built-in, premium:
+        // every listable public type), the same list the builder and the AI
+        // abilities offer. Custom post types are premium.
+        $available = Helpers::allowed_post_types();
         $out['post_types'] = array_values( array_intersect( array_map( 'sanitize_key', (array) (( isset( $config['post_types'] ) ? $config['post_types'] : array() )) ), $available ) );
         // Statuses: intersect with registered statuses.
         $statuses = array_merge( array_keys( \get_post_statuses() ), array('future', 'private') );
@@ -499,7 +582,7 @@ final class RuleStore {
             $out['post_statuses'] = array('publish');
         }
         $out['taxonomies_filter'] = Config::enum( $config['taxonomies_filter'] ?? null, array('include', 'exclude'), 'include' );
-        $out['taxonomies'] = array_values( array_filter( array_map( 'sanitize_text_field', (array) (( isset( $config['taxonomies'] ) ? $config['taxonomies'] : array() )) ) ) );
+        $out['taxonomies'] = array_values( array_filter( array_map( 'sanitize_text_field', array_filter( (array) (( isset( $config['taxonomies'] ) ? $config['taxonomies'] : array() )), 'is_scalar' ) ), array(__CLASS__, 'is_allowed_term') ) );
         $out['authors_filter'] = Config::enum( $config['authors_filter'] ?? null, array('include', 'exclude'), 'include' );
         $out['authors'] = array_values( array_filter( array_map( 'absint', array_filter( (array) (( isset( $config['authors'] ) ? $config['authors'] : array() )), 'is_scalar' ) ) ) );
         // Case-insensitive match so the canonical 'ID' key survives
@@ -544,11 +627,7 @@ final class RuleStore {
         $out['social'] = $social;
         $out['age_min'] = self::sanitize_age( ( isset( $config['age_min'] ) ? $config['age_min'] : '' ) );
         $out['age_max'] = self::sanitize_age( ( isset( $config['age_max'] ) ? $config['age_max'] : '' ) );
-        $exclude_before = trim( (string) (( isset( $config['exclude_before'] ) ? $config['exclude_before'] : '' )) );
-        if ( '' !== $exclude_before ) {
-            $dt = \DateTime::createFromFormat( 'd/m/Y', $exclude_before, wp_timezone() );
-            $out['exclude_before'] = ( $dt && $dt->format( 'd/m/Y' ) === $exclude_before ? $exclude_before : '' );
-        }
+        $out['exclude_before'] = self::sanitize_exclude_before( ( isset( $config['exclude_before'] ) ? $config['exclude_before'] : '' ) );
         $out['thumbnail'] = ( 'enable' === (( isset( $config['thumbnail'] ) ? $config['thumbnail'] : '' )) ? 'enable' : 'disable' );
         $out['sticky'] = ( 'enable' === (( isset( $config['sticky'] ) ? $config['sticky'] : '' )) ? 'enable' : 'disable' );
         $out['unchanged'] = ( 'enable' === (( isset( $config['unchanged'] ) ? $config['unchanged'] : '' )) ? 'enable' : 'disable' );

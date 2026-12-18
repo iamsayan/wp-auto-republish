@@ -15,10 +15,12 @@ use RevivePress\Helpers\Hooker;
 use RevivePress\Helpers\Scheduler;
 use RevivePress\Helpers\HelperFunctions;
 use RevivePress\Engine\Schedule\Manager;
+use RevivePress\Engine\Schedule\Config;
 use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Base\Uninstall;
 use RevivePress\Engine\ScheduleStore;
 use RevivePress\Engine\SaveFilters;
+use RevivePress\Engine\Scheduler as EngineScheduler;
 defined( 'ABSPATH' ) || exit;
 /**
  * Tools page maintenance actions (reset, cleanup, de-schedule, re-generate,
@@ -180,6 +182,14 @@ class Database {
         // rule and run a reconciliation pass to rebuild missing actions.
         $manager = new Manager();
         foreach ( RuleStore::enabled_ids( 200 ) as $rule_id ) {
+            // A rule whose one-time schedule already ran (idle row, run
+            // counted) stays finished instead of running again. One left idle
+            // without having run (an interrupted write) is repaired.
+            $row = ScheduleStore::row( 'rule', (int) $rule_id );
+            $rule = RuleStore::get( (int) $rule_id );
+            if ( $row && ScheduleStore::IDLE === $row['state'] && $rule && (int) $rule['occurrences'] > 0 && !Config::is_recurring( RuleStore::schedule_from_config( RuleStore::config( (int) $rule_id ) ) ) ) {
+                continue;
+            }
             $manager->enable(
                 'rule',
                 (int) $rule_id,
@@ -187,7 +197,17 @@ class Database {
                 'rule'
             );
         }
-        $this->schedule_single_action( time() + 2, 'revivepress/tick' );
+        // One engine cycle now, in the engine's own group (like
+        // SingleRepublish): the legacy default group left a stray tick
+        // beside the recurring one.
+        $this->schedule_single_action(
+            time() + 2,
+            EngineScheduler::HOOK_TICK,
+            array(),
+            5,
+            false,
+            EngineScheduler::GROUP
+        );
         return __( 'Republish Schedule re-generation started. It might take a couple of minutes.', 'wp-auto-republish' );
     }
 
@@ -258,6 +278,10 @@ class Database {
             )),
         ) );
         $page = 0;
+        // Batch actions are spaced from one running counter across pages, so
+        // a later page does not start back at the first slot and overlap the
+        // batches already queued.
+        $slot = 0;
         do {
             $batch = $this->get_posts( array_merge( $args, array(
                 'numberposts' => self::CLEANUP_BATCH_SIZE,
@@ -267,7 +291,12 @@ class Database {
             if ( empty( $batch ) ) {
                 break;
             }
-            $this->schedule_batch_actions( $batch, 'revivepress/deschedule_posts_task' );
+            // Same chunks and spacing as schedule_batch_actions() (50 IDs,
+            // 10 seconds apart), with the slot carried over between pages.
+            foreach ( array_chunk( $batch, 50 ) as $chunk ) {
+                ++$slot;
+                $this->schedule_single_action( time() + 10 * $slot, 'revivepress/deschedule_posts_task', array($chunk) );
+            }
             ++$page;
         } while ( count( $batch ) === self::CLEANUP_BATCH_SIZE );
         return __( 'Post de-scheduling started. It might take a couple of minutes.', 'wp-auto-republish' );

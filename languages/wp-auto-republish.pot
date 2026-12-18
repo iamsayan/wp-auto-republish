@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: RevivePress 2.1.1\n"
+"Project-Id-Version: RevivePress 2.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-auto-republish-free\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T14:27:38+00:00\n"
+"POT-Creation-Date: 2026-12-18T17:04:15+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-auto-republish\n"
@@ -55,7 +55,7 @@ msgstr ""
 #: includes/AI/Abilities/SuggestTitles.php:136
 #: includes/AI/Abilities/SuggestTitles.php:159
 #: includes/AI/Abilities/SuggestUpdateNote.php:122
-#: includes/AI/Generation/Rest.php:126
+#: includes/AI/Generation/Rest.php:127
 #: includes/AI/Generation/Writer.php:1054
 msgid "Post not found."
 msgstr ""
@@ -67,14 +67,14 @@ msgstr ""
 #: includes/AI/Abilities/CreateRule.php:116
 #: includes/AI/Abilities/UpdateRule.php:115
 #: includes/Core/Rules/RulesPage.php:453
-#: includes/Core/Rules/RulesPage.php:3411
+#: includes/Core/Rules/RulesPage.php:3551
 msgid "Please give this rule a name before saving."
 msgstr ""
 
 #: includes/AI/Abilities/CreateRule.php:121
 #: includes/AI/Generation/RuleDrafter.php:559
-#: includes/Core/Rules/RulesPage.php:468
-#: includes/Core/Rules/RulesPage.php:3417
+#: includes/Core/Rules/RulesPage.php:475
+#: includes/Core/Rules/RulesPage.php:3557
 msgid "The free version allows exactly one Republish Rule. Upgrade to Premium to create unlimited rules."
 msgstr ""
 
@@ -95,7 +95,7 @@ msgstr ""
 #: includes/AI/Abilities/RunRuleNow.php:105
 #: includes/AI/Abilities/SetRuleEnabled.php:99
 #: includes/AI/Abilities/UpdateRule.php:107
-#: includes/Core/Rules/RulesPage.php:646
+#: includes/Core/Rules/RulesPage.php:653
 msgid "Rule not found."
 msgstr ""
 
@@ -182,9 +182,14 @@ msgid "Suggest republish titles"
 msgstr ""
 
 #: includes/AI/Abilities/SuggestTitles.php:163
-#: includes/AI/Generation/Rest.php:131
+#: includes/AI/Generation/Rest.php:132
 #: includes/AI/Generation/Writer.php:1059
 msgid "You are not allowed to edit this post."
+msgstr ""
+
+#: includes/AI/Abilities/SuggestTitles.php:171
+#: includes/AI/Generation/Rest.php:140
+msgid "AI writing is not turned on for you or for this post type."
 msgstr ""
 
 #: includes/AI/Abilities/SuggestUpdateNote.php:33
@@ -203,13 +208,13 @@ msgid "Neutral"
 msgstr ""
 
 #: includes/AI/Admin/Editor.php:175
-#: includes/Core/Rules/RulesPage.php:3446
+#: includes/Core/Rules/RulesPage.php:3586
 #: templates/settings.php:606
 msgid "Professional"
 msgstr ""
 
 #: includes/AI/Admin/Editor.php:176
-#: includes/Core/Rules/RulesPage.php:3447
+#: includes/Core/Rules/RulesPage.php:3587
 #: templates/settings.php:605
 msgid "Friendly"
 msgstr ""
@@ -286,7 +291,7 @@ msgid "Connect an AI provider in %s."
 msgstr ""
 
 #: includes/AI/Admin/Editor.php:371
-#: includes/Core/Rules/RulesPage.php:3966
+#: includes/Core/Rules/RulesPage.php:4106
 msgid "Settings → Connectors"
 msgstr ""
 
@@ -404,8 +409,8 @@ msgstr ""
 #: includes/AI/Admin/Page.php:632
 #: includes/AI/Admin/Page.php:735
 #: includes/AI/Admin/Page.php:1707
-#: includes/Core/Rules/RulesPage.php:826
-#: includes/Core/Rules/RulesPage.php:1562
+#: includes/Core/Rules/RulesPage.php:833
+#: includes/Core/Rules/RulesPage.php:1569
 #: includes/Pages/ResultsTeaser.php:152
 #: templates/settings.php:147
 #: templates/settings.php:822
@@ -502,8 +507,8 @@ msgstr ""
 
 #: includes/AI/Admin/Page.php:867
 #: includes/AI/Admin/Page.php:1758
-#: includes/Core/Rules/RulesPage.php:1615
-#: includes/Core/Rules/RulesPage.php:3426
+#: includes/Core/Rules/RulesPage.php:1622
+#: includes/Core/Rules/RulesPage.php:3566
 #: templates/settings.php:789
 msgid "Upgrade to Premium"
 msgstr ""
@@ -533,8 +538,8 @@ msgid "The Assistant uses the AI provider connected under Settings → Connector
 msgstr ""
 
 #: includes/AI/Admin/Page.php:904
-#: includes/Core/Rules/RulesPage.php:1781
-#: includes/Core/Rules/RulesPage.php:1882
+#: includes/Core/Rules/RulesPage.php:1788
+#: includes/Core/Rules/RulesPage.php:1889
 msgid "Connect a provider"
 msgstr ""
 
@@ -543,7 +548,7 @@ msgid "The Assistant is not available"
 msgstr ""
 
 #: includes/AI/Admin/Page.php:949
-#: includes/Core/Rules/RulesPage.php:3953
+#: includes/Core/Rules/RulesPage.php:4093
 msgid "AI provider"
 msgstr ""
 
@@ -588,14 +593,14 @@ msgid "No connected provider can write text yet."
 msgstr ""
 
 #: includes/AI/Admin/Page.php:1015
-#: includes/Core/Rules/RulesPage.php:3757
-#: includes/Core/Rules/RulesPage.php:3958
+#: includes/Core/Rules/RulesPage.php:3897
+#: includes/Core/Rules/RulesPage.php:4098
 msgid "Connected"
 msgstr ""
 
 #: includes/AI/Admin/Page.php:1021
-#: includes/Core/Rules/RulesPage.php:3757
-#: includes/Core/Rules/RulesPage.php:3958
+#: includes/Core/Rules/RulesPage.php:3897
+#: includes/Core/Rules/RulesPage.php:4098
 msgid "Not connected"
 msgstr ""
 
@@ -949,7 +954,7 @@ msgid "Turn on the MCP server to see setup steps for each AI app, connected apps
 msgstr ""
 
 #: includes/AI/Admin/Page.php:1855
-#: includes/AI/Mcp/OAuth/Authorize.php:393
+#: includes/AI/Mcp/OAuth/Authorize.php:427
 msgid "Connect an AI app"
 msgstr ""
 
@@ -1285,59 +1290,48 @@ msgid_plural "Picks seasonal posts %s days before their busiest season"
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %s: weekday names.
-#: includes/AI/Generation/RuleDrafter.php:612
-#, php-format
-msgid "Every %s"
-msgstr ""
-
-#: includes/AI/Generation/RuleDrafter.php:614
-#: includes/Core/Rules/RulesPage.php:4448
-msgid "Every day"
-msgstr ""
-
 #. translators: %s: weekday name.
-#: includes/AI/Generation/RuleDrafter.php:619
+#: includes/AI/Generation/RuleDrafter.php:604
 #, php-format
 msgid "Every week on %s"
 msgstr ""
 
-#: includes/AI/Generation/RuleDrafter.php:621
-#: includes/Core/Rules/RulesPage.php:4449
+#: includes/AI/Generation/RuleDrafter.php:606
+#: includes/Core/Rules/RulesPage.php:4694
 msgid "Every week"
 msgstr ""
 
-#: includes/AI/Generation/RuleDrafter.php:624
-#: includes/Core/Rules/RulesPage.php:4450
+#: includes/AI/Generation/RuleDrafter.php:609
+#: includes/Core/Rules/RulesPage.php:4695
 msgid "Every month"
 msgstr ""
 
 #. translators: 1: when, 2: time of day.
-#: includes/AI/Generation/RuleDrafter.php:631
+#: includes/AI/Generation/RuleDrafter.php:616
 #, php-format
 msgid "%1$s at %2$s"
 msgstr ""
 
 #. translators: 1: shorter age, 2: longer age.
-#: includes/AI/Generation/RuleDrafter.php:669
+#: includes/AI/Generation/RuleDrafter.php:654
 #, php-format
 msgid "Published between %1$s and %2$s ago"
 msgstr ""
 
 #. translators: %s: age, e.g. "6 months".
-#: includes/AI/Generation/RuleDrafter.php:674
+#: includes/AI/Generation/RuleDrafter.php:659
 #, php-format
 msgid "Published more than %s ago"
 msgstr ""
 
 #. translators: %s: age, e.g. "6 months".
-#: includes/AI/Generation/RuleDrafter.php:679
+#: includes/AI/Generation/RuleDrafter.php:664
 #, php-format
 msgid "Published within the last %s"
 msgstr ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:701
+#: includes/AI/Generation/RuleDrafter.php:686
 #: includes/Pages/ContentHealth.php:437
 #, php-format
 msgid "%s year"
@@ -1346,7 +1340,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:703
+#: includes/AI/Generation/RuleDrafter.php:688
 #: includes/Pages/ContentHealth.php:442
 #, php-format
 msgid "%s month"
@@ -1355,7 +1349,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:705
+#: includes/AI/Generation/RuleDrafter.php:690
 #, php-format
 msgid "%s week"
 msgid_plural "%s weeks"
@@ -1363,7 +1357,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:707
+#: includes/AI/Generation/RuleDrafter.php:692
 #, php-format
 msgid "%s day"
 msgid_plural "%s days"
@@ -1371,7 +1365,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:709
+#: includes/AI/Generation/RuleDrafter.php:694
 #, php-format
 msgid "%s hour"
 msgid_plural "%s hours"
@@ -1379,7 +1373,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number.
-#: includes/AI/Generation/RuleDrafter.php:711
+#: includes/AI/Generation/RuleDrafter.php:696
 #, php-format
 msgid "%s minute"
 msgid_plural "%s minutes"
@@ -1421,124 +1415,134 @@ msgstr ""
 msgid "That app is not connected."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:50
+#: includes/AI/Mcp/OAuth/Authorize.php:54
 msgid "MCP is turned off"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:50
+#: includes/AI/Mcp/OAuth/Authorize.php:54
 msgid "The site owner has not turned on the RevivePress MCP server, so AI apps cannot connect to this site."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:62
+#: includes/AI/Mcp/OAuth/Authorize.php:66
 msgid "Unknown app"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:62
+#: includes/AI/Mcp/OAuth/Authorize.php:66
 msgid "This connection request names an app that is not registered on this site. Start the connection again from your AI app."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:67
-#: includes/AI/Mcp/OAuth/Authorize.php:263
+#: includes/AI/Mcp/OAuth/Authorize.php:71
+#: includes/AI/Mcp/OAuth/Authorize.php:297
 msgid "Invalid redirect"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:67
+#: includes/AI/Mcp/OAuth/Authorize.php:71
 msgid "The app asked to send you back to an address it did not register. For your safety the request was stopped."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:104
+#: includes/AI/Mcp/OAuth/Authorize.php:112
 msgid "Not allowed"
 msgstr ""
 
 #. translators: %s: user login.
-#: includes/AI/Mcp/OAuth/Authorize.php:107
+#: includes/AI/Mcp/OAuth/Authorize.php:115
 #, php-format
 msgid "The account %s cannot manage RevivePress, so it cannot connect an AI app. Sign in as a site administrator instead."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:128
+#: includes/AI/Mcp/OAuth/Authorize.php:136
 msgid "Link expired"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:128
+#: includes/AI/Mcp/OAuth/Authorize.php:136
 msgid "This approval page expired. Start the connection again from your AI app."
 msgstr ""
 
+#: includes/AI/Mcp/OAuth/Authorize.php:260
+msgid "Invalid connection request"
+msgstr ""
+
+#. translators: %s: technical reason sent by the server, in English.
 #: includes/AI/Mcp/OAuth/Authorize.php:263
+#, php-format
+msgid "The AI app sent a connection request this site cannot accept (%s). Start the connection again from your AI app, or contact its developer if this keeps happening."
+msgstr ""
+
+#: includes/AI/Mcp/OAuth/Authorize.php:297
 msgid "The redirect address is not valid."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:304
+#: includes/AI/Mcp/OAuth/Authorize.php:338
 msgid "Return to the app"
 msgstr ""
 
 #. translators: 1: app name, 2: site name.
-#: includes/AI/Mcp/OAuth/Authorize.php:336
+#: includes/AI/Mcp/OAuth/Authorize.php:370
 #, php-format
 msgid "Connect %1$s to %2$s"
 msgstr ""
 
 #. translators: 1: user display name, 2: user login.
-#: includes/AI/Mcp/OAuth/Authorize.php:342
+#: includes/AI/Mcp/OAuth/Authorize.php:376
 #, php-format
 msgid "Signed in as %1$s (%2$s)."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:344
+#: includes/AI/Mcp/OAuth/Authorize.php:378
 msgid "Not you?"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:348
+#: includes/AI/Mcp/OAuth/Authorize.php:382
 msgid "After you approve, access is handed to the app that opens"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:348
+#: includes/AI/Mcp/OAuth/Authorize.php:382
 msgid "After you approve, access is sent to"
 msgstr ""
 
 #. translators: %s: URL the app reports as its home page.
-#: includes/AI/Mcp/OAuth/Authorize.php:355
+#: includes/AI/Mcp/OAuth/Authorize.php:389
 #, php-format
 msgid "App says its home page is %s (not verified)."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:361
+#: includes/AI/Mcp/OAuth/Authorize.php:395
 msgid "Only approve if you just started this connection yourself, in an app you trust. The app will act as you on this site."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:369
+#: includes/AI/Mcp/OAuth/Authorize.php:403
 msgid "Access"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:371
+#: includes/AI/Mcp/OAuth/Authorize.php:405
 msgid "Read"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:371
+#: includes/AI/Mcp/OAuth/Authorize.php:405
 msgid "see republish rules, schedules, history, stale posts and diagnostics."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:378
+#: includes/AI/Mcp/OAuth/Authorize.php:412
 msgid "Also allow changes"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:379
+#: includes/AI/Mcp/OAuth/Authorize.php:413
 msgid "Create, edit and delete rules, schedule or cancel republishing, and republish posts now. Leave unticked for read-only access."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:383
+#: includes/AI/Mcp/OAuth/Authorize.php:417
 msgid "Changes are turned off for AI apps in RevivePress → AI Tools, so this connection is read-only."
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:387
+#: includes/AI/Mcp/OAuth/Authorize.php:421
 msgid "Approve"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:388
+#: includes/AI/Mcp/OAuth/Authorize.php:422
 msgid "Deny"
 msgstr ""
 
-#: includes/AI/Mcp/OAuth/Authorize.php:391
+#: includes/AI/Mcp/OAuth/Authorize.php:425
 msgid "You can disconnect this app at any time in RevivePress → AI Tools."
 msgstr ""
 
@@ -1717,7 +1721,7 @@ msgid "AI refresh on republish"
 msgstr ""
 
 #: includes/AI/Usage.php:71
-#: includes/Core/Rules/RulesPage.php:3661
+#: includes/Core/Rules/RulesPage.php:3801
 msgid "Evergreen selection"
 msgstr ""
 
@@ -1726,8 +1730,8 @@ msgid "Content refresh and fact-check"
 msgstr ""
 
 #: includes/AI/Usage.php:73
-#: includes/Core/Rules/RulesPage.php:1754
-#: includes/Core/Rules/RulesPage.php:1864
+#: includes/Core/Rules/RulesPage.php:1761
+#: includes/Core/Rules/RulesPage.php:1871
 msgid "Build with AI"
 msgstr ""
 
@@ -1858,8 +1862,8 @@ msgstr ""
 
 #: includes/Base/Enqueue.php:233
 #: includes/Core/Rules/RulesPage.php:266
-#: includes/Core/Rules/RulesPage.php:1283
-#: includes/Core/Rules/RulesPage.php:1646
+#: includes/Core/Rules/RulesPage.php:1290
+#: includes/Core/Rules/RulesPage.php:1653
 msgid "Import"
 msgstr ""
 
@@ -1868,62 +1872,110 @@ msgid "New Account"
 msgstr ""
 
 #: includes/Base/Enqueue.php:235
-msgid "Please enter the required data first!"
+msgid "Add Social Account"
 msgstr ""
 
 #: includes/Base/Enqueue.php:236
-msgid "Edit Template"
+msgid "Could not connect the account."
 msgstr ""
 
 #: includes/Base/Enqueue.php:237
-msgid "Save Template"
+msgid "Leave empty to keep the existing secret"
 msgstr ""
 
 #: includes/Base/Enqueue.php:238
-msgid "Activate"
+msgid "Failed to start the authorization flow."
 msgstr ""
 
 #: includes/Base/Enqueue.php:239
-msgid "Deactivate"
+msgid "Authorization failed."
 msgstr ""
 
 #: includes/Base/Enqueue.php:240
-msgid "Active"
+msgid "Error loading social accounts."
 msgstr ""
 
 #: includes/Base/Enqueue.php:241
-msgid "Inactive"
+msgid "Could not load connected accounts."
 msgstr ""
 
 #: includes/Base/Enqueue.php:242
-msgid "Expires soon"
+msgid "Failed to update the account."
 msgstr ""
 
 #: includes/Base/Enqueue.php:243
+msgid "Failed to remove the account."
+msgstr ""
+
+#: includes/Base/Enqueue.php:244
+msgid "Click to insert"
+msgstr ""
+
+#: includes/Base/Enqueue.php:245
+msgid "Failed to save the template."
+msgstr ""
+
+#: includes/Base/Enqueue.php:246
+msgid "The queue could not be run."
+msgstr ""
+
+#: includes/Base/Enqueue.php:247
+msgid "Please enter the required data first!"
+msgstr ""
+
+#: includes/Base/Enqueue.php:248
+msgid "Edit Template"
+msgstr ""
+
+#: includes/Base/Enqueue.php:249
+msgid "Save Template"
+msgstr ""
+
+#: includes/Base/Enqueue.php:250
+msgid "Activate"
+msgstr ""
+
+#: includes/Base/Enqueue.php:251
+msgid "Deactivate"
+msgstr ""
+
+#: includes/Base/Enqueue.php:252
+msgid "Active"
+msgstr ""
+
+#: includes/Base/Enqueue.php:253
+msgid "Inactive"
+msgstr ""
+
+#: includes/Base/Enqueue.php:254
+msgid "Expires soon"
+msgstr ""
+
+#: includes/Base/Enqueue.php:255
 #: includes/Core/Rules/RulesPage.php:259
-#: includes/Core/Rules/RulesPage.php:1377
-#: includes/Core/Rules/RulesPage.php:2137
+#: includes/Core/Rules/RulesPage.php:1384
+#: includes/Core/Rules/RulesPage.php:2144
 #: templates/settings.php:1168
 msgid "Enabled"
 msgstr ""
 
-#: includes/Base/Enqueue.php:245
+#: includes/Base/Enqueue.php:257
 #: includes/Core/Rules/RulesPage.php:260
-#: includes/Core/Rules/RulesPage.php:1377
-#: includes/Core/Rules/RulesPage.php:2137
+#: includes/Core/Rules/RulesPage.php:1384
+#: includes/Core/Rules/RulesPage.php:2144
 #: templates/settings.php:1168
 msgid "Disabled"
 msgstr ""
 
-#: includes/Base/Enqueue.php:246
+#: includes/Base/Enqueue.php:258
 msgid "Remove this connected account? Posts will stop sharing to it."
 msgstr ""
 
-#: includes/Base/Enqueue.php:247
+#: includes/Base/Enqueue.php:259
 msgid "Enter your app credentials, then authorize the account in the window that opens."
 msgstr ""
 
-#: includes/Base/Enqueue.php:248
+#: includes/Base/Enqueue.php:260
 msgid "Copied!"
 msgstr ""
 
@@ -1979,65 +2031,83 @@ msgstr ""
 msgid "From the archive: no republished posts yet. Posts appear here after RevivePress republishes them; visitors see nothing until then."
 msgstr ""
 
-#: includes/Core/Restore.php:122
+#: includes/Core/Restore.php:218
 msgid "There is no republish to undo for this post."
 msgstr ""
 
-#: includes/Core/Restore.php:126
+#: includes/Core/Restore.php:222
 msgid "The publish date was changed after the republish, so it cannot be undone."
 msgstr ""
 
 #. translators: 1: date the republish set, 2: date before the republish.
-#: includes/Core/Restore.php:149
+#: includes/Core/Restore.php:245
 #, php-format
 msgid "The publish date goes back from %1$s to %2$s."
 msgstr ""
 
+#. translators: 1: title the republish set, 2: title before the republish.
+#: includes/Core/Restore.php:257
+#, php-format
+msgid "The title goes back from “%1$s” to “%2$s”."
+msgstr ""
+
+#. translators: 1: slug the republish set, 2: slug before the republish.
+#: includes/Core/Restore.php:266
+#, php-format
+msgid "The URL slug goes back from %1$s to %2$s."
+msgstr ""
+
+#. translators: %s: alternate title.
+#: includes/Core/Restore.php:275
+#, php-format
+msgid "“%s” goes back into the alternate titles list."
+msgstr ""
+
 #. translators: %s: restored publish date.
-#: includes/Core/Restore.php:243
+#: includes/Core/Restore.php:373
 #, php-format
 msgid "Republish undone. Publish date restored to %s."
 msgstr ""
 
 #. translators: %s: post title.
-#: includes/Core/Restore.php:297
+#: includes/Core/Restore.php:427
 #: includes/Pages/ContentHealth.php:1030
 #: includes/Pages/ContentHealthTable.php:438
 #, php-format
 msgid "Undo the last republish of “%s”"
 msgstr ""
 
-#: includes/Core/Restore.php:298
+#: includes/Core/Restore.php:428
 #: includes/Pages/ContentHealthTable.php:439
 msgid "Undo republish"
 msgstr ""
 
-#: includes/Core/Restore.php:315
+#: includes/Core/Restore.php:445
 #: includes/Pages/ContentHealth.php:1038
 msgid "Sorry, you are not allowed to undo this republish."
 msgstr ""
 
 #. translators: 1: WordPress permalink tags, 2: RevivePress permalink tags.
-#: includes/Core/RewritePermalinks.php:187
+#: includes/Core/RewritePermalinks.php:233
 #, php-format
 msgid "As it seems that your permalinks structure contains date, please use %1$s instead of %2$s respectively. Otherwise, it may create SEO issues. But, if you want to use different permalink structure everytime after republish, you can safely dismiss this warning."
 msgstr ""
 
-#: includes/Core/RewritePermalinks.php:192
+#: includes/Core/RewritePermalinks.php:238
 msgid "Fix Permalink Structure"
 msgstr ""
 
-#: includes/Core/RewritePermalinks.php:193
+#: includes/Core/RewritePermalinks.php:239
 msgid "Dismiss Notice"
 msgstr ""
 
-#: includes/Core/RewritePermalinks.php:210
+#: includes/Core/RewritePermalinks.php:256
 msgid "You are not allowed to perform this action."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:95
 #: includes/Core/Rules/RulesPage.php:114
-#: includes/Core/Rules/RulesPage.php:1236
+#: includes/Core/Rules/RulesPage.php:1243
 #: templates/settings.php:835
 msgid "Republish Rules"
 msgstr ""
@@ -2048,7 +2118,7 @@ msgstr ""
 
 #. translators: %s: number of enabled (live) rules.
 #: includes/Core/Rules/RulesPage.php:241
-#: includes/Core/Rules/RulesPage.php:1249
+#: includes/Core/Rules/RulesPage.php:1256
 #, php-format
 msgid "%s live"
 msgstr ""
@@ -2072,18 +2142,18 @@ msgid "%s accounts"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:256
-#: includes/Core/Rules/RulesPage.php:2338
+#: includes/Core/Rules/RulesPage.php:2345
 msgid "No upcoming runs"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:257
-#: includes/Core/Rules/RulesPage.php:1435
+#: includes/Core/Rules/RulesPage.php:1442
 #: templates/settings.php:1604
 msgid "Not scheduled"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:258
-#: includes/Core/Rules/RulesPage.php:1422
+#: includes/Core/Rules/RulesPage.php:1429
 msgid "Next:"
 msgstr ""
 
@@ -2094,8 +2164,8 @@ msgid "Something went wrong. Please try again."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:263
-#: includes/Core/Rules/RulesPage.php:1503
-#: includes/Core/Rules/RulesPage.php:2405
+#: includes/Core/Rules/RulesPage.php:1510
+#: includes/Core/Rules/RulesPage.php:2412
 msgid "Delete this rule? Its schedule is removed with it."
 msgstr ""
 
@@ -2112,7 +2182,7 @@ msgid "Give this rule a name before saving."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:268
-#: includes/Core/Rules/RulesPage.php:1944
+#: includes/Core/Rules/RulesPage.php:1951
 msgid "Building your rule…"
 msgstr ""
 
@@ -2145,21 +2215,21 @@ msgid "Saving…"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:277
-#: includes/Core/Rules/RulesPage.php:2372
+#: includes/Core/Rules/RulesPage.php:2379
 msgid "Save Rule"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:278
-#: includes/Core/Rules/RulesPage.php:1481
-#: includes/Core/Rules/RulesPage.php:2385
-#: includes/Core/Rules/RulesPage.php:2389
+#: includes/Core/Rules/RulesPage.php:1488
+#: includes/Core/Rules/RulesPage.php:2392
+#: includes/Core/Rules/RulesPage.php:2396
 msgid "Duplicate"
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:279
-#: includes/Core/Rules/RulesPage.php:1505
-#: includes/Core/Rules/RulesPage.php:2407
-#: includes/Core/Rules/RulesPage.php:2409
+#: includes/Core/Rules/RulesPage.php:1512
+#: includes/Core/Rules/RulesPage.php:2414
+#: includes/Core/Rules/RulesPage.php:2416
 msgid "Delete"
 msgstr ""
 
@@ -2172,7 +2242,7 @@ msgid "Start date and time cannot be in the past."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:282
-#: includes/Core/ScheduleRest.php:254
+#: includes/Core/ScheduleRest.php:259
 msgid "Pick a date for this schedule."
 msgstr ""
 
@@ -2209,8 +2279,8 @@ msgid "End date cannot be in the past."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:291
-#: includes/Core/Rules/RulesPage.php:3560
-#: includes/Core/Rules/RulesPage.php:3736
+#: includes/Core/Rules/RulesPage.php:3700
+#: includes/Core/Rules/RulesPage.php:3876
 msgid "Off"
 msgstr ""
 
@@ -2239,1598 +2309,1614 @@ msgid "Rule created and scheduled."
 msgstr ""
 
 #: includes/Core/Rules/RulesPage.php:413
-#: includes/Core/Rules/RulesPage.php:3382
+#: includes/Core/Rules/RulesPage.php:3522
 msgid "Rule saved and scheduled."
 msgstr ""
 
 #. translators: %s: name of the rule being duplicated.
-#: includes/Core/Rules/RulesPage.php:561
+#: includes/Core/Rules/RulesPage.php:568
 #, php-format
 msgid "%s (copy)"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:653
+#: includes/Core/Rules/RulesPage.php:660
 msgid "Rule enabled."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:653
+#: includes/Core/Rules/RulesPage.php:660
 msgid "Rule disabled."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:741
-#: includes/Core/Rules/RulesPage.php:743
+#: includes/Core/Rules/RulesPage.php:748
+#: includes/Core/Rules/RulesPage.php:750
 msgid "Back to Republish Rules"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:759
+#: includes/Core/Rules/RulesPage.php:766
 msgid "All Rules"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:781
-#: includes/Core/Rules/RulesPage.php:1559
+#: includes/Core/Rules/RulesPage.php:788
+#: includes/Core/Rules/RulesPage.php:1566
 #: includes/Pages/ContentHealth.php:741
 msgid "Add Rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:849
-#: includes/Core/Rules/RulesPage.php:2188
+#: includes/Core/Rules/RulesPage.php:856
+#: includes/Core/Rules/RulesPage.php:2195
 msgid "Schedule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:850
+#: includes/Core/Rules/RulesPage.php:857
 #: assets/js/archive-block.min.js:1
 msgid "Posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:851
+#: includes/Core/Rules/RulesPage.php:858
 msgid "Action"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:852
+#: includes/Core/Rules/RulesPage.php:859
 msgid "AI"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:853
+#: includes/Core/Rules/RulesPage.php:860
 msgid "Social"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:857
+#: includes/Core/Rules/RulesPage.php:864
 msgid "Rule sections"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:926
+#: includes/Core/Rules/RulesPage.php:933
 msgid "Available in Premium"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:926
+#: includes/Core/Rules/RulesPage.php:933
 #: templates/settings.php:773
 msgid "Premium"
 msgstr ""
 
 #. translators: 1: rules in use, 2: rules allowed by the licence.
-#: includes/Core/Rules/RulesPage.php:1241
+#: includes/Core/Rules/RulesPage.php:1248
 #, php-format
 msgid "%1$s of %2$s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1255
+#: includes/Core/Rules/RulesPage.php:1262
 msgid "Each rule republishes a rolling set of posts on its own schedule. Times use the site timezone."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1262
+#: includes/Core/Rules/RulesPage.php:1269
 msgid "Search rules"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1267
+#: includes/Core/Rules/RulesPage.php:1274
 msgid "Search rules…"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1309
+#: includes/Core/Rules/RulesPage.php:1316
 msgid "No republish rules yet"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1312
+#: includes/Core/Rules/RulesPage.php:1319
 msgid "Rules republish a rolling set of posts on a schedule you define — perfect for evergreen content. Start from scratch, or import a rule exported from another site."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1319
+#: includes/Core/Rules/RulesPage.php:1326
 msgid "Create your first rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1324
+#: includes/Core/Rules/RulesPage.php:1331
 msgid "Import a rule"
 msgstr ""
 
 #. translators: %s: rule name.
-#: includes/Core/Rules/RulesPage.php:1367
+#: includes/Core/Rules/RulesPage.php:1374
 #, php-format
 msgid "Enable “%s”"
 msgstr ""
 
 #. translators: %s: datetime
-#: includes/Core/Rules/RulesPage.php:1444
+#: includes/Core/Rules/RulesPage.php:1451
 #, php-format
 msgid "Last run: %s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1446
+#: includes/Core/Rules/RulesPage.php:1453
 msgid "Never ran"
 msgstr ""
 
 #. translators: %s: number of republish runs.
-#: includes/Core/Rules/RulesPage.php:1454
+#: includes/Core/Rules/RulesPage.php:1461
 #, php-format
 msgid "%s run"
 msgid_plural "%s runs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/Core/Rules/RulesPage.php:1473
+#: includes/Core/Rules/RulesPage.php:1480
 #: includes/Pages/ContentHealthTable.php:280
 msgid "Edit"
 msgstr ""
 
 #. translators: %s: rule name.
-#: includes/Core/Rules/RulesPage.php:1485
+#: includes/Core/Rules/RulesPage.php:1492
 #, php-format
 msgid "Duplicate “%s”"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1492
-#: includes/Core/Rules/RulesPage.php:2395
-#: includes/Core/Rules/RulesPage.php:2399
+#: includes/Core/Rules/RulesPage.php:1499
+#: includes/Core/Rules/RulesPage.php:2402
+#: includes/Core/Rules/RulesPage.php:2406
 msgid "Export"
 msgstr ""
 
 #. translators: %s: rule name.
-#: includes/Core/Rules/RulesPage.php:1496
+#: includes/Core/Rules/RulesPage.php:1503
 #, php-format
 msgid "Export “%s”"
 msgstr ""
 
 #. translators: %s: rule name.
-#: includes/Core/Rules/RulesPage.php:1509
+#: includes/Core/Rules/RulesPage.php:1516
 #, php-format
 msgid "Delete “%s”"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1524
+#: includes/Core/Rules/RulesPage.php:1531
 msgid "No rules match your search."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1542
+#: includes/Core/Rules/RulesPage.php:1549
 msgid "Unlimited Republish Rules, each independently scheduled"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1543
+#: includes/Core/Rules/RulesPage.php:1550
 msgid "Import rules from other sites without replacing your existing one"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1544
+#: includes/Core/Rules/RulesPage.php:1551
 msgid "Per-post republish scheduling from the post editor"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1545
+#: includes/Core/Rules/RulesPage.php:1552
 msgid "Automatic social sharing to Facebook, X, Pinterest, Tumblr, LinkedIn, Threads, Instagram, Mastodon, Bluesky, Telegram, Discord & Google Business Profile"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1546
+#: includes/Core/Rules/RulesPage.php:1553
 msgid "Email notifications and one-click instant republish actions"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1547
-msgid "WPML & Polylang sync, cache purging and priority support"
+#: includes/Core/Rules/RulesPage.php:1554
+msgid "Per-language AI refresh for WPML & Polylang, per-post cache purging and priority support"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1566
+#: includes/Core/Rules/RulesPage.php:1573
 msgid "The free edition includes one Republish Rule, and yours is already set up."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1590
+#: includes/Core/Rules/RulesPage.php:1597
 msgid "Unlimited Republish Rules with Premium"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1591
+#: includes/Core/Rules/RulesPage.php:1598
 msgid "Run as many rules as you need, each with its own schedule, filters and social accounts."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1691
-#: includes/Core/Rules/RulesPage.php:1693
+#: includes/Core/Rules/RulesPage.php:1698
+#: includes/Core/Rules/RulesPage.php:1700
 msgid "Back"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1732
-#: includes/Core/Rules/RulesPage.php:2129
+#: includes/Core/Rules/RulesPage.php:1739
+#: includes/Core/Rules/RulesPage.php:2136
 msgid "New Rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1732
+#: includes/Core/Rules/RulesPage.php:1739
 msgid "How would you like to start? You can review and change everything before it is saved."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1751
+#: includes/Core/Rules/RulesPage.php:1758
 msgid "Fastest"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1757
+#: includes/Core/Rules/RulesPage.php:1764
 msgid "Describe it in your own words and get a ready rule in seconds."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1760
+#: includes/Core/Rules/RulesPage.php:1767
 msgid "“Every Monday at 9am, republish 3 posts older than 6 months”"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1766
+#: includes/Core/Rules/RulesPage.php:1773
 msgid "Describe your rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1773
+#: includes/Core/Rules/RulesPage.php:1780
 msgid "Connect an AI provider (Anthropic, Google, OpenAI…) to use this."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1791
+#: includes/Core/Rules/RulesPage.php:1798
 msgid "Needs WordPress 7.0 or later, which adds the built-in AI client."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1813
-#: includes/Core/Rules/RulesPage.php:1890
+#: includes/Core/Rules/RulesPage.php:1820
+#: includes/Core/Rules/RulesPage.php:1897
 msgid "Start from scratch"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1816
+#: includes/Core/Rules/RulesPage.php:1823
 msgid "Open the full builder and set the schedule, post selection and behaviour yourself."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1819
+#: includes/Core/Rules/RulesPage.php:1826
 msgid "Open the builder"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1825
+#: includes/Core/Rules/RulesPage.php:1832
 msgid "Or start from a template"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1864
+#: includes/Core/Rules/RulesPage.php:1871
 msgid "Describe the rule in your own words. You will see exactly what it does before anything is saved."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1870
+#: includes/Core/Rules/RulesPage.php:1877
 msgid "Connect an AI provider first"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1870
+#: includes/Core/Rules/RulesPage.php:1877
 msgid "Build with AI needs WordPress 7.0"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1873
+#: includes/Core/Rules/RulesPage.php:1880
 msgid "It uses the AI provider connected under Settings → Connectors. RevivePress never sees your key."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1899
+#: includes/Core/Rules/RulesPage.php:1906
 msgid "Every Monday at 9am, republish 3 posts older than 6 months"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1900
+#: includes/Core/Rules/RulesPage.php:1907
 msgid "One random post older than a year, every day at 8:30"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1901
+#: includes/Core/Rules/RulesPage.php:1908
 msgid "Weekends only: bring back my most commented posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1902
+#: includes/Core/Rules/RulesPage.php:1909
 msgid "Twice a week, republish old posts but skip anything from the News category"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1909
+#: includes/Core/Rules/RulesPage.php:1916
 msgid "What should this rule do?"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1914
+#: includes/Core/Rules/RulesPage.php:1921
 msgid "e.g. Every Monday at 9am, republish 3 posts older than 6 months from the News category"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1918
+#: includes/Core/Rules/RulesPage.php:1925
 msgid "Try:"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1932
+#: includes/Core/Rules/RulesPage.php:1939
 msgid "Nothing is saved until you confirm."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1935
+#: includes/Core/Rules/RulesPage.php:1942
 msgid "Generate rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1953
-#: includes/Core/Rules/RulesPage.php:2195
+#: includes/Core/Rules/RulesPage.php:1960
+#: includes/Core/Rules/RulesPage.php:2202
 msgid "Rule name"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1959
+#: includes/Core/Rules/RulesPage.php:1966
 msgid "Draft · not saved"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1966
+#: includes/Core/Rules/RulesPage.php:1973
 msgid "What it will do"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1972
+#: includes/Core/Rules/RulesPage.php:1979
 msgid "Next runs"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1982
+#: includes/Core/Rules/RulesPage.php:1989
 msgid "Ask for a change"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1987
+#: includes/Core/Rules/RulesPage.php:1994
 msgid "Not quite right? Ask for a change, e.g. “make it 5 posts, on Fridays”"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1990
+#: includes/Core/Rules/RulesPage.php:1997
 msgid "Update"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:1996
+#: includes/Core/Rules/RulesPage.php:2003
 msgid "Start over"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2000
+#: includes/Core/Rules/RulesPage.php:2007
 msgid "Edit details"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2003
+#: includes/Core/Rules/RulesPage.php:2010
 msgid "Create rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2034
+#: includes/Core/Rules/RulesPage.php:2041
 msgid "Drafted with AI. The highlighted settings came from your description; review them, then save."
 msgstr ""
 
 #. translators: %s: the description the user typed.
-#: includes/Core/Rules/RulesPage.php:2039
+#: includes/Core/Rules/RulesPage.php:2046
 #, php-format
 msgid "You asked: “%s”"
 msgstr ""
 
 #. translators: %s: template name.
-#: includes/Core/Rules/RulesPage.php:2057
+#: includes/Core/Rules/RulesPage.php:2064
 #, php-format
 msgid "Started from the “%s” template."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2061
+#: includes/Core/Rules/RulesPage.php:2068
 msgid "Adjust anything you like, then click Create Rule. Nothing runs before that, and a rule created with the switch at the top turned off stays paused."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2142
+#: includes/Core/Rules/RulesPage.php:2149
 msgid "Adjust the schedule, the posts it picks and how they are republished. The Rule summary on the right lists the upcoming runs."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2142
+#: includes/Core/Rules/RulesPage.php:2149
 msgid "Name the rule, choose a schedule and decide which posts it picks. Nothing runs until you click Create Rule; turn the switch off first to create it paused."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2189
+#: includes/Core/Rules/RulesPage.php:2196
 msgid "Name the rule and choose when it fires. Times use the site timezone."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2195
+#: includes/Core/Rules/RulesPage.php:2202
 msgid "Shown in the rules list, the calendar and the activity log."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2200
+#: includes/Core/Rules/RulesPage.php:2207
 msgid "e.g. Revive evergreen posts weekly"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2220
+#: includes/Core/Rules/RulesPage.php:2227
 msgid "Post selection"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2221
+#: includes/Core/Rules/RulesPage.php:2228
 msgid "Which posts are eligible each time the rule fires, and how many it picks."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2239
+#: includes/Core/Rules/RulesPage.php:2246
 msgid "WooCommerce"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2239
+#: includes/Core/Rules/RulesPage.php:2246
 msgid "Which products this rule may pick. Other post types are not affected."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2251
+#: includes/Core/Rules/RulesPage.php:2258
 msgid "Search Console targeting"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2251
+#: includes/Core/Rules/RulesPage.php:2258
 msgid "Pick posts by their Google Search performance: losing traffic, ranking just off page one, or about to enter their busy season."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2265
-#: includes/Core/Rules/RulesPage.php:3310
+#: includes/Core/Rules/RulesPage.php:2272
+#: includes/Core/Rules/RulesPage.php:3450
 msgid "Republish action"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2266
+#: includes/Core/Rules/RulesPage.php:2273
 msgid "What happens to each post this rule picks."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2281
+#: includes/Core/Rules/RulesPage.php:2288
 msgid "AI refresh & selection"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2282
+#: includes/Core/Rules/RulesPage.php:2289
 msgid "Freshen each post this rule republishes, and pick only posts that are still evergreen, with your connected AI provider."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2298
+#: includes/Core/Rules/RulesPage.php:2305
 #: templates/settings.php:737
 msgid "Social sharing"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2299
+#: includes/Core/Rules/RulesPage.php:2306
 msgid "Which connected accounts share the posts this rule republishes."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2318
+#: includes/Core/Rules/RulesPage.php:2325
 msgid "Rule summary"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2319
+#: includes/Core/Rules/RulesPage.php:2326
 msgid "Updated as you edit. Click a line to go to it."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2331
+#: includes/Core/Rules/RulesPage.php:2338
 msgid "Upcoming runs"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2368
+#: includes/Core/Rules/RulesPage.php:2375
 msgid "Change a setting to enable saving."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2372
+#: includes/Core/Rules/RulesPage.php:2379
 msgid "Create Rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2448
+#: includes/Core/Rules/RulesPage.php:2455
 msgid "One-time"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2448
+#: includes/Core/Rules/RulesPage.php:2455
 msgid "After an interval or on a date"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2449
+#: includes/Core/Rules/RulesPage.php:2456
 msgid "Recurring"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2449
+#: includes/Core/Rules/RulesPage.php:2456
 msgid "Repeats until it ends"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2450
+#: includes/Core/Rules/RulesPage.php:2457
 msgid "Custom dates"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2450
+#: includes/Core/Rules/RulesPage.php:2457
 msgid "Your own ordered list"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2462
+#: includes/Core/Rules/RulesPage.php:2469
 msgid "Schedule mode"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2491
+#: includes/Core/Rules/RulesPage.php:2498
 msgid "Run trigger"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2491
+#: includes/Core/Rules/RulesPage.php:2498
 msgid "Choose whether to republish relative to save time or on a specific date."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2495
+#: includes/Core/Rules/RulesPage.php:2502
 msgid "After interval"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2496
+#: includes/Core/Rules/RulesPage.php:2503
 msgid "On date"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2499
+#: includes/Core/Rules/RulesPage.php:2506
 msgid "Republish after"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2499
+#: includes/Core/Rules/RulesPage.php:2506
 msgid "Runs once, this long after saving the rule. Saving the rule again starts the countdown again."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2529
+#: includes/Core/Rules/RulesPage.php:2536
 msgid "Publish on"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2529
+#: includes/Core/Rules/RulesPage.php:2536
 msgid "Exact date and time when the post will republish."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2546
+#: includes/Core/Rules/RulesPage.php:2553
 msgid "Repeats every"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2546
+#: includes/Core/Rules/RulesPage.php:2553
 msgid "How often the republish recurrence should trigger."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2595
+#: includes/Core/Rules/RulesPage.php:2609
 msgid "Run on weekdays"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2595
+#: includes/Core/Rules/RulesPage.php:2609
 msgid "Runs only on the selected days. Leave all unchecked for every day."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2626
+#: includes/Core/Rules/RulesPage.php:2640
 msgid "Monthly pattern"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2626
+#: includes/Core/Rules/RulesPage.php:2640
 msgid "Repeat on the same day of month or same day of week."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2632
+#: includes/Core/Rules/RulesPage.php:2646
 msgid "Same day"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2633
+#: includes/Core/Rules/RulesPage.php:2647
 msgid "Same weekday"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2638
+#: includes/Core/Rules/RulesPage.php:2652
 msgid "Daily window"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2638
+#: includes/Core/Rules/RulesPage.php:2652
 msgid "Runs are placed inside this window; leave empty for no restriction."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2648
-#: includes/Core/Rules/RulesPage.php:2967
-#: includes/Core/Rules/RulesPage.php:3868
+#: includes/Core/Rules/RulesPage.php:2662
+#: includes/Core/Rules/RulesPage.php:3063
+#: includes/Core/Rules/RulesPage.php:4008
 msgid "to"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2658
+#: includes/Core/Rules/RulesPage.php:2672
 msgid "Starts on"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2658
+#: includes/Core/Rules/RulesPage.php:2672
 msgid "Date and time when the recurring schedule begins."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2672
+#: includes/Core/Rules/RulesPage.php:2686
 msgid "Dates & times"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2672
+#: includes/Core/Rules/RulesPage.php:2686
 msgid "One date per line, format YYYY-MM-DD HH:MM:SS. They run in order, once each."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2688
+#: includes/Core/Rules/RulesPage.php:2702
 msgid "Ends"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2688
+#: includes/Core/Rules/RulesPage.php:2702
 msgid "Stop condition for this schedule."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2700
+#: includes/Core/Rules/RulesPage.php:2714
 #: templates/settings.php:1607
 msgid "Never"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2701
+#: includes/Core/Rules/RulesPage.php:2715
 msgid "After N runs"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2702
+#: includes/Core/Rules/RulesPage.php:2716
 msgid "On a date"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2717
+#: includes/Core/Rules/RulesPage.php:2731
 msgid "Runs"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2756
+#: includes/Core/Rules/RulesPage.php:2782
 msgid "Scheduled"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2757
+#: includes/Core/Rules/RulesPage.php:2783
 msgid "Private"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2769
+#: includes/Core/Rules/RulesPage.php:2795
 msgid "Include"
 msgstr ""
 
 #. translators: %s: post title.
-#: includes/Core/Rules/RulesPage.php:2770
-#: includes/Core/Rules/RulesPage.php:3691
+#: includes/Core/Rules/RulesPage.php:2796
+#: includes/Core/Rules/RulesPage.php:3831
 #: includes/Pages/ContentHealth.php:1000
 #: includes/Pages/ContentHealthTable.php:294
 msgid "Exclude"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2776
+#: includes/Core/Rules/RulesPage.php:2802
 #: templates/settings-newsletter.php:234
 #: templates/settings.php:1569
 #: assets/js/archive-block.min.js:1
 msgid "Post types"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2776
+#: includes/Core/Rules/RulesPage.php:2802
 msgid "Choose which content types this rule applies to."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2797
+#: includes/Core/Rules/RulesPage.php:2823
 msgid "Select at least one post type."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2804
+#: includes/Core/Rules/RulesPage.php:2833
+msgid "Custom post types"
+msgstr ""
+
+#: includes/Core/Rules/RulesPage.php:2833
+msgid "Republish products, portfolios and other custom content types."
+msgstr ""
+
+#: includes/Core/Rules/RulesPage.php:2863
 msgid "Post statuses"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2804
+#: includes/Core/Rules/RulesPage.php:2863
 msgid "Filter eligible posts by their current publication status."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2830
+#: includes/Core/Rules/RulesPage.php:2889
 msgid "Taxonomies & terms"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2830
+#: includes/Core/Rules/RulesPage.php:2889
 msgid "Include or exclude specific categories, tags, or terms. Leave empty for all."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2839
+#: includes/Core/Rules/RulesPage.php:2898
 #: templates/settings.php:89
 msgid "Search taxonomies & terms…"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2874
+#: includes/Core/Rules/RulesPage.php:2940
+msgid "Custom taxonomies"
+msgstr ""
+
+#: includes/Core/Rules/RulesPage.php:2940
+msgid "Include or exclude terms of custom taxonomies, such as product categories."
+msgstr ""
+
+#: includes/Core/Rules/RulesPage.php:2970
 msgid "Author filter"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2874
+#: includes/Core/Rules/RulesPage.php:2970
 msgid "Only republish posts written by specific authors."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2884
+#: includes/Core/Rules/RulesPage.php:2980
 msgid "Search authors…"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2912
+#: includes/Core/Rules/RulesPage.php:3008
 msgid "Pick order"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2912
+#: includes/Core/Rules/RulesPage.php:3008
 msgid "Which eligible posts are picked first on every run. While Search Console targeting below has a target, that target's order is used instead."
 msgstr ""
 
 #. translators: 1: orderby label, 2: direction.
-#: includes/Core/Rules/RulesPage.php:2932
+#: includes/Core/Rules/RulesPage.php:3028
 #, php-format
 msgid "Custom — %1$s, %2$s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2934
+#: includes/Core/Rules/RulesPage.php:3030
 msgid "newest first"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2934
+#: includes/Core/Rules/RulesPage.php:3030
 msgid "oldest first"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2951
+#: includes/Core/Rules/RulesPage.php:3047
 msgid "Not used right now: Search Console targeting picks posts in its own order."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2961
+#: includes/Core/Rules/RulesPage.php:3057
 msgid "Post age window"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2961
+#: includes/Core/Rules/RulesPage.php:3057
 msgid "Only posts older than min age and younger than max age are eligible. Leave empty for no limit."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2987
+#: includes/Core/Rules/RulesPage.php:3083
 msgid "More filters"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2991
+#: includes/Core/Rules/RulesPage.php:3087
 msgid "Exclude published before"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:2991
+#: includes/Core/Rules/RulesPage.php:3087
 msgid "Posts published before this date are never picked (dd/mm/yyyy). If the Post age window also sets a maximum age, the stricter of the two applies."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3003
+#: includes/Core/Rules/RulesPage.php:3099
 msgid "Force include posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3003
+#: includes/Core/Rules/RulesPage.php:3099
 msgid "Comma-separated post IDs that stay eligible even when they do not match the other filters (terms, authors, age and so on). They must still be one of the post types and statuses above; Force exclude, a post's own opt-out and posts already waiting to republish still win, and they take their turn in the Pick order."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3008
+#: includes/Core/Rules/RulesPage.php:3104
 msgid "e.g. 12, 45, 102"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3015
+#: includes/Core/Rules/RulesPage.php:3111
 msgid "Force exclude posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3015
+#: includes/Core/Rules/RulesPage.php:3111
 msgid "Comma-separated post IDs that this rule must never pick."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3020
+#: includes/Core/Rules/RulesPage.php:3116
 msgid "e.g. 7, 88"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3030
+#: includes/Core/Rules/RulesPage.php:3126
 msgid "Featured image required"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3031
+#: includes/Core/Rules/RulesPage.php:3127
 msgid "Only posts with a featured image will be eligible for republishing."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3037
+#: includes/Core/Rules/RulesPage.php:3133
 msgid "Skip sticky posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3038
+#: includes/Core/Rules/RulesPage.php:3134
 msgid "Protect sticky posts from being picked or republished by this rule."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3044
+#: includes/Core/Rules/RulesPage.php:3140
 msgid "Skip unchanged posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3045
+#: includes/Core/Rules/RulesPage.php:3141
 msgid "Republish a post again only after it has been edited. Search engines give little weight to a new date with no new content. Rules with AI refresh on keep picking posts, because the refresh changes them."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3137
+#: includes/Core/Rules/RulesPage.php:3277
 #: templates/settings.php:1565
 msgid "Posts per run"
 msgstr ""
 
 #. translators: %d: highest number of posts per run the field accepts.
-#: includes/Core/Rules/RulesPage.php:3139
+#: includes/Core/Rules/RulesPage.php:3279
 #, php-format
 msgid "How many eligible posts each run picks and republishes, from 1 to %d. 0 picks every eligible post (up to 500 a run). The Daily limit below can lower it."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3154
+#: includes/Core/Rules/RulesPage.php:3294
 msgid "posts per run (0 = all eligible)"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3158
+#: includes/Core/Rules/RulesPage.php:3298
 msgid "Daily limit"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3158
+#: includes/Core/Rules/RulesPage.php:3298
 msgid "Most posts this rule may republish per day, counted from midnight. Once it is reached, the rest of that day's runs pick nothing. Leave empty for no limit."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3165
+#: includes/Core/Rules/RulesPage.php:3305
 msgid "Unlimited"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3184
-#: includes/Core/Rules/RulesPage.php:4291
+#: includes/Core/Rules/RulesPage.php:3324
+#: includes/Core/Rules/RulesPage.php:4443
 msgid "Minutes"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3185
-#: includes/Core/Rules/RulesPage.php:4292
+#: includes/Core/Rules/RulesPage.php:3325
+#: includes/Core/Rules/RulesPage.php:4444
 msgid "Hours"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3186
-#: includes/Core/Rules/RulesPage.php:4293
+#: includes/Core/Rules/RulesPage.php:3326
+#: includes/Core/Rules/RulesPage.php:4445
 msgid "Days"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3187
-#: includes/Core/Rules/RulesPage.php:4294
+#: includes/Core/Rules/RulesPage.php:3327
+#: includes/Core/Rules/RulesPage.php:4446
 msgid "Weeks"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3188
-#: includes/Core/Rules/RulesPage.php:4295
+#: includes/Core/Rules/RulesPage.php:3328
+#: includes/Core/Rules/RulesPage.php:4447
 msgid "Months"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3189
-#: includes/Core/Rules/RulesPage.php:4296
+#: includes/Core/Rules/RulesPage.php:3329
+#: includes/Core/Rules/RulesPage.php:4448
 msgid "Years"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3240
+#: includes/Core/Rules/RulesPage.php:3380
 msgid "None — exact time"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3241
+#: includes/Core/Rules/RulesPage.php:3381
 msgid "Up to 5 minutes"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3242
+#: includes/Core/Rules/RulesPage.php:3382
 msgid "Up to 15 minutes"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3243
+#: includes/Core/Rules/RulesPage.php:3383
 msgid "Up to 30 minutes"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3244
+#: includes/Core/Rules/RulesPage.php:3384
 msgid "Up to 1 hour"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3245
+#: includes/Core/Rules/RulesPage.php:3385
 msgid "Up to 2 hours"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3246
+#: includes/Core/Rules/RulesPage.php:3386
 msgid "Up to 4 hours"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3247
+#: includes/Core/Rules/RulesPage.php:3387
 msgid "Up to 12 hours"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3248
+#: includes/Core/Rules/RulesPage.php:3388
 msgid "Up to 24 hours"
 msgstr ""
 
 #. translators: %s: human readable duration, e.g. "10 mins".
-#: includes/Core/Rules/RulesPage.php:3256
+#: includes/Core/Rules/RulesPage.php:3396
 #, php-format
 msgid "Up to %s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3261
+#: includes/Core/Rules/RulesPage.php:3401
 msgid "Random delay (Jitter)"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3261
+#: includes/Core/Rules/RulesPage.php:3401
 msgid "Each post a run picks republishes at a random moment up to this long after the run, so updates do not all land in the same minute. Applies to every schedule mode, and can go past the end of the Daily window."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3318
+#: includes/Core/Rules/RulesPage.php:3458
 msgid "Republish Original"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3319
+#: includes/Core/Rules/RulesPage.php:3459
 msgid "Bumps original post to the top by updating its publish date."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3326
+#: includes/Core/Rules/RulesPage.php:3466
 msgid "Create Duplicate"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3327
+#: includes/Core/Rules/RulesPage.php:3467
 msgid "Publishes a fresh duplicate copy while keeping original untouched."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3335
+#: includes/Core/Rules/RulesPage.php:3475
 msgid "Post position"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3335
+#: includes/Core/Rules/RulesPage.php:3475
 msgid "Second position keeps the newest post first and slides the republished post right below it after a short delay."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3337
+#: includes/Core/Rules/RulesPage.php:3477
 msgid "Top of the list"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3338
+#: includes/Core/Rules/RulesPage.php:3478
 msgid "Below the newest post"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3350
+#: includes/Core/Rules/RulesPage.php:3490
 msgid "Advanced"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3353
+#: includes/Core/Rules/RulesPage.php:3493
 msgid "Silent publishing"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3353
+#: includes/Core/Rules/RulesPage.php:3493
 msgid "Skip the WordPress “new post published” event on republish. Third-party publish hooks (e.g. OneSignal) will not fire."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3358
+#: includes/Core/Rules/RulesPage.php:3498
 msgid "Keep post GUID"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3358
+#: includes/Core/Rules/RulesPage.php:3498
 msgid "Keep the original post GUID instead of regenerating it on republish."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3383
+#: includes/Core/Rules/RulesPage.php:3523
 msgid "Rule deleted."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3384
+#: includes/Core/Rules/RulesPage.php:3524
 msgid "Rule duplicated — review it and enable when ready."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3385
+#: includes/Core/Rules/RulesPage.php:3525
 msgid "Rule updated."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3386
+#: includes/Core/Rules/RulesPage.php:3526
 msgid "Rule imported — review it and enable when ready."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3397
+#: includes/Core/Rules/RulesPage.php:3537
 msgid "That rule could not be exported."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3400
+#: includes/Core/Rules/RulesPage.php:3540
 msgid "Choose a .json rule file to import."
 msgstr ""
 
 #. translators: %s: reason the import was rejected.
-#: includes/Core/Rules/RulesPage.php:3406
+#: includes/Core/Rules/RulesPage.php:3546
 #, php-format
 msgid "Import failed: %s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3408
+#: includes/Core/Rules/RulesPage.php:3548
 msgid "Import failed."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3414
+#: includes/Core/Rules/RulesPage.php:3554
 msgid "That rule no longer exists. It may have been deleted in another tab."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3445
+#: includes/Core/Rules/RulesPage.php:3585
 msgid "Clear and neutral"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3448
+#: includes/Core/Rules/RulesPage.php:3588
 msgid "Bold (never clickbait)"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3456
+#: includes/Core/Rules/RulesPage.php:3596
 msgid "Light"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3457
+#: includes/Core/Rules/RulesPage.php:3597
 msgid "Standard"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3458
+#: includes/Core/Rules/RulesPage.php:3598
 msgid "Deep"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3459
+#: includes/Core/Rules/RulesPage.php:3599
 msgid "Custom"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3461
+#: includes/Core/Rules/RulesPage.php:3601
 msgid "Refresh level"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3461
+#: includes/Core/Rules/RulesPage.php:3601
 msgid "Light: only the \"Updated on\" note. Standard: a fresh title, note, excerpt and meta description. Deep: all of that, plus outdated facts checked on the web. Custom: pick each part below. Deeper levels use more AI tokens per post."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3474
+#: includes/Core/Rules/RulesPage.php:3614
 msgid "Fresh title"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3474
+#: includes/Core/Rules/RulesPage.php:3614
 msgid "Give the post a new, accurate title that keeps its topic and keywords. A post's own alternate titles always take priority."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3479
+#: includes/Core/Rules/RulesPage.php:3619
 msgid "Title tone"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3479
+#: includes/Core/Rules/RulesPage.php:3619
 msgid "Writing style of the new title."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3500
+#: includes/Core/Rules/RulesPage.php:3640
 msgid "Test the new title"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3500
+#: includes/Core/Rules/RulesPage.php:3640
 msgid "Show the previous title and the AI title in turns, a week each, then keep the one that got more clicks: click-through rate from Search Console when it is connected, otherwise views counted by Insights. Without enough data the test runs once more, then the AI title stays."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3507
+#: includes/Core/Rules/RulesPage.php:3647
 msgid "Test length"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3507
+#: includes/Core/Rules/RulesPage.php:3647
 msgid "How long the two titles take turns; which one goes first is random. Longer tests collect more data on quieter posts."
 msgstr ""
 
 #. translators: %d: number of days.
-#: includes/Core/Rules/RulesPage.php:3516
+#: includes/Core/Rules/RulesPage.php:3656
 #, php-format
 msgid "%d days"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3520
+#: includes/Core/Rules/RulesPage.php:3660
 msgid "\"Updated on\" note"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3520
+#: includes/Core/Rules/RulesPage.php:3660
 msgid "Add a short note at the top of the post saying it was reviewed and refreshed. An earlier note is replaced, never stacked."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3525
+#: includes/Core/Rules/RulesPage.php:3665
 msgid "Fresh excerpt"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3525
+#: includes/Core/Rules/RulesPage.php:3665
 msgid "Rewrite the excerpt (used as the description in archives and by many SEO plugins)."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3530
+#: includes/Core/Rules/RulesPage.php:3670
 msgid "Outdated facts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3530
+#: includes/Core/Rules/RulesPage.php:3670
 msgid "Find sentences that look out of date (old years, \"currently\", prices, versions, statistics) and rewrite them. The AI never invents new facts: without review it only applies confident rewrites that drop the time-bound claim."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3535
+#: includes/Core/Rules/RulesPage.php:3675
 msgid "Check facts on the web"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3535
+#: includes/Core/Rules/RulesPage.php:3675
 msgid "Let the AI search the web for the current value of each outdated fact, and use a new value only when a source confirms it. The source is shown with the change. Needs an AI model that can search the web; with one that cannot, the facts are checked without it. Each search may cost extra on your provider account."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3543
+#: includes/Core/Rules/RulesPage.php:3683
 msgid "Meta description"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3543
+#: includes/Core/Rules/RulesPage.php:3683
 msgid "Write a new meta description (up to 155 characters) to your SEO plugin: Yoast SEO, Rank Math, SEOPress or All in One SEO. Without one, the excerpt is used."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3555
+#: includes/Core/Rules/RulesPage.php:3695
 msgid "Fresh featured image"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3555
+#: includes/Core/Rules/RulesPage.php:3695
 msgid "Give the post a new featured image. Generate: your AI provider draws one from the title and excerpt, without text, and adds it to the media library (it counts as one more refresh against the daily limit). Media library: use a matching image you already have, no AI cost. Undo puts the previous image back; a generated image stays in the media library."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3555
+#: includes/Core/Rules/RulesPage.php:3695
 msgid "Give the post a new featured image. Generate needs an AI provider that can create images (none of your connected providers can), so only Media library is available: a matching image you already have, no AI cost. Undo puts the previous image back."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3561
+#: includes/Core/Rules/RulesPage.php:3701
 msgid "Generate"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3562
+#: includes/Core/Rules/RulesPage.php:3702
 msgid "Media library"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3575
+#: includes/Core/Rules/RulesPage.php:3715
 msgid "No connected AI provider can create images."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3594
+#: includes/Core/Rules/RulesPage.php:3734
 msgid "Image style"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3594
+#: includes/Core/Rules/RulesPage.php:3734
 msgid "Look of a generated image."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3603
+#: includes/Core/Rules/RulesPage.php:3743
 msgid "Photo"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3604
+#: includes/Core/Rules/RulesPage.php:3744
 msgid "Illustration"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3605
+#: includes/Core/Rules/RulesPage.php:3745
 msgid "Flat graphic"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3611
+#: includes/Core/Rules/RulesPage.php:3751
 msgid "Review before applying"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3611
+#: includes/Core/Rules/RulesPage.php:3751
 msgid "Republish the post unchanged and keep the AI changes for your approval in RevivePress → AI Tools → Review queue. Off: changes are applied right away (the previous values are kept, so they can be undone from the editor)."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3616
+#: includes/Core/Rules/RulesPage.php:3756
 msgid "Daily AI refresh limit"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3616
+#: includes/Core/Rules/RulesPage.php:3756
 msgid "Most posts this rule refreshes with AI per day. Posts over the limit are still republished, just unchanged. Only used while at least one part above is on."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3626
+#: includes/Core/Rules/RulesPage.php:3766
 msgid "posts per day"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3665
+#: includes/Core/Rules/RulesPage.php:3805
 msgid "Pick evergreen posts only"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3665
+#: includes/Core/Rules/RulesPage.php:3805
 msgid "Before each run, the AI scores candidates from 0 to 10 for how accurate and useful they still are, and posts below the minimum are skipped (time-bound news, past events, outdated prices or versions). Scores are kept until the post is edited or for 90 days. If the AI is unavailable, posts are picked as usual."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3670
+#: includes/Core/Rules/RulesPage.php:3810
 msgid "Minimum score"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3670
+#: includes/Core/Rules/RulesPage.php:3810
 msgid "Posts scoring below this are not picked. 6 skips clearly dated posts; raise it to be stricter."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3681
+#: includes/Core/Rules/RulesPage.php:3821
 msgid "out of 10"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3685
+#: includes/Core/Rules/RulesPage.php:3825
 msgid "Low-scoring posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3685
+#: includes/Core/Rules/RulesPage.php:3825
 msgid "Skip: not picked while the score stands (they are scored again once edited). Exclude: also turn off automatic republishing for the post, which you can undo in its RevivePress box."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3690
+#: includes/Core/Rules/RulesPage.php:3830
 msgid "Skip"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3694
+#: includes/Core/Rules/RulesPage.php:3834
 msgid "Daily AI scoring limit"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3694
+#: includes/Core/Rules/RulesPage.php:3834
 msgid "Most AI scoring requests this rule makes per day; each scores up to 10 posts. Past it, unscored posts are picked as usual. Separate from the Daily AI refresh limit above."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3705
+#: includes/Core/Rules/RulesPage.php:3845
 msgid "requests per day"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3737
+#: includes/Core/Rules/RulesPage.php:3877
 msgid "Losing traffic"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3738
+#: includes/Core/Rules/RulesPage.php:3878
 msgid "Striking distance"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3739
+#: includes/Core/Rules/RulesPage.php:3879
 msgid "Seasonal peak"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3746
+#: includes/Core/Rules/RulesPage.php:3886
 msgid "Uses the daily Search Console sync. Windows end on the latest synced day (Google's final data lags 2–3 days)."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3748
+#: includes/Core/Rules/RulesPage.php:3888
 msgid "Search Console is connected, but no property is chosen yet."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3750
+#: includes/Core/Rules/RulesPage.php:3890
 msgid "Connect Google Search Console to target posts by clicks and rankings."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3752
+#: includes/Core/Rules/RulesPage.php:3892
 msgid "Search Console"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3765
+#: includes/Core/Rules/RulesPage.php:3905
 msgid "Connect Search Console"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3781
-#: includes/Core/Rules/RulesPage.php:3814
+#: includes/Core/Rules/RulesPage.php:3921
+#: includes/Core/Rules/RulesPage.php:3954
 msgid "Target posts by"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3781
+#: includes/Core/Rules/RulesPage.php:3921
 msgid "Available once Search Console is connected and has synced."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3814
+#: includes/Core/Rules/RulesPage.php:3954
 msgid "Losing traffic: posts whose clicks in the last 28 days dropped against the same weeks a year ago, or the 28 days before (biggest drop first). Striking distance: posts ranking just off page one with enough impressions (most impressions first). Seasonal peak: posts that get most of their clicks in one season, picked shortly before it starts. The rule's other filters still apply, but the target's own order replaces Pick order."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3819
+#: includes/Core/Rules/RulesPage.php:3959
 msgid "Minimum drop"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3819
+#: includes/Core/Rules/RulesPage.php:3959
 msgid "Only posts whose clicks fell by at least this much are picked. Posts need 20+ clicks in the earlier period; posts with fewer clicks are judged by impressions (300+ before). Needs 8 weeks of Search Console data."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3832
+#: includes/Core/Rules/RulesPage.php:3972
 msgid "% less traffic"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3836
+#: includes/Core/Rules/RulesPage.php:3976
 msgid "Republish ahead by"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3836
+#: includes/Core/Rules/RulesPage.php:3976
 msgid "Pick seasonal posts this many days before their busiest season starts (or up to a week after), so search engines see the update in time. The season is found in the last 12 months of Search Console data: a month with at least twice the post's average clicks. Needs a year of data."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3849
-#: includes/Core/Rules/RulesPage.php:4274
+#: includes/Core/Rules/RulesPage.php:3989
+#: includes/Core/Rules/RulesPage.php:4426
 msgid "days"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3853
+#: includes/Core/Rules/RulesPage.php:3993
 msgid "Average position"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3853
+#: includes/Core/Rules/RulesPage.php:3993
 msgid "Posts ranking between these positions over the last 28 days. 8 to 20 is the end of page one and page two."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3863
+#: includes/Core/Rules/RulesPage.php:4003
 msgid "Best position"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3873
+#: includes/Core/Rules/RulesPage.php:4013
 msgid "Worst position"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3879
+#: includes/Core/Rules/RulesPage.php:4019
 msgid "Minimum impressions"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3879
+#: includes/Core/Rules/RulesPage.php:4019
 msgid "Impressions a post needs in the last 28 days, so rarely shown posts are left out."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3892
+#: includes/Core/Rules/RulesPage.php:4032
 msgid "impressions"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3896
+#: includes/Core/Rules/RulesPage.php:4036
 msgid "Skip top-ranking posts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3896
+#: includes/Core/Rules/RulesPage.php:4036
 msgid "Never pick posts that already rank well in Google: a new date gains them nothing and can unsettle the ranking. Uses their average position over the last 28 days (10+ impressions). Works with any target above, including Off."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3901
+#: includes/Core/Rules/RulesPage.php:4041
 msgid "Top-ranking means"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3901
+#: includes/Core/Rules/RulesPage.php:4041
 msgid "Average position at or above this. 3 protects the top three results."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3909
+#: includes/Core/Rules/RulesPage.php:4049
 msgid "position"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3917
+#: includes/Core/Rules/RulesPage.php:4057
 msgid "or better"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3921
+#: includes/Core/Rules/RulesPage.php:4061
 msgid "When data is missing"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3921
+#: includes/Core/Rules/RulesPage.php:4061
 msgid "If Search Console data is unavailable (disconnected, no sync in 60 days, or not enough history yet for this target): pick posts with the rule's normal ordering, or pick nothing until it is there."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3928
+#: includes/Core/Rules/RulesPage.php:4068
 msgid "Use normal ordering"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3929
+#: includes/Core/Rules/RulesPage.php:4069
 msgid "Pick nothing"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3946
+#: includes/Core/Rules/RulesPage.php:4086
 msgid "If a refresh fails, the post is still republished unchanged and the reason is logged."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3948
+#: includes/Core/Rules/RulesPage.php:4088
 msgid "No AI provider is connected yet, so posts are republished unchanged."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3951
+#: includes/Core/Rules/RulesPage.php:4091
 msgid "AI refresh needs WordPress 7.0 or later with an AI provider connected."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3991
+#: includes/Core/Rules/RulesPage.php:4131
 msgid "In stock only"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3991
+#: includes/Core/Rules/RulesPage.php:4131
 msgid "Skip products that are out of stock."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3992
+#: includes/Core/Rules/RulesPage.php:4132
 #: templates/settings.php:1597
 msgid "Skip hidden products"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3992
+#: includes/Core/Rules/RulesPage.php:4132
 msgid "Skip products whose catalog visibility hides them from the shop or from search results."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3993
+#: includes/Core/Rules/RulesPage.php:4133
 msgid "On sale only"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:3993
+#: includes/Core/Rules/RulesPage.php:4133
 msgid "Pick only products that are on sale right now."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4022
+#: includes/Core/Rules/RulesPage.php:4162
 msgid "Minimum rating"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4022
+#: includes/Core/Rules/RulesPage.php:4162
 msgid "Pick only products with at least this average customer rating. 0 turns it off."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4032
+#: includes/Core/Rules/RulesPage.php:4172
 msgid "out of 5 stars"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4084
-#: includes/Core/Rules/RulesPage.php:4096
-#: includes/Core/Rules/RulesPage.php:4215
+#: includes/Core/Rules/RulesPage.php:4236
+#: includes/Core/Rules/RulesPage.php:4248
+#: includes/Core/Rules/RulesPage.php:4367
 msgid "Accounts used by this rule"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4084
+#: includes/Core/Rules/RulesPage.php:4236
 msgid "Pick from the accounts connected in Settings → Social. Nothing is shared while the selection is empty; Posts may still override it individually."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4096
+#: includes/Core/Rules/RulesPage.php:4248
 msgid "Connect a social account in Settings → Social, then pick here which accounts share the posts this rule republishes."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4099
+#: includes/Core/Rules/RulesPage.php:4251
 msgid "No accounts connected"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4104
+#: includes/Core/Rules/RulesPage.php:4256
 msgid "Settings → Social"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4199
+#: includes/Core/Rules/RulesPage.php:4351
 #: templates/settings.php:402
 msgid "Facebook"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4199
+#: includes/Core/Rules/RulesPage.php:4351
 msgid "Pages you manage"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4200
+#: includes/Core/Rules/RulesPage.php:4352
 #: templates/settings.php:417
 msgid "X (Twitter)"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4200
+#: includes/Core/Rules/RulesPage.php:4352
 msgid "Profiles you own"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4201
+#: includes/Core/Rules/RulesPage.php:4353
 #: templates/settings.php:432
 msgid "Pinterest"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4201
+#: includes/Core/Rules/RulesPage.php:4353
 msgid "Boards you pin to"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4202
+#: includes/Core/Rules/RulesPage.php:4354
 #: templates/settings.php:447
 msgid "Tumblr"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4202
+#: includes/Core/Rules/RulesPage.php:4354
 msgid "Blogs you write on"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4203
+#: includes/Core/Rules/RulesPage.php:4355
 #: templates/settings.php:462
 msgid "LinkedIn"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4203
+#: includes/Core/Rules/RulesPage.php:4355
 msgid "Your member feed"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4204
+#: includes/Core/Rules/RulesPage.php:4356
 #: templates/settings.php:480
 msgid "Threads"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4204
+#: includes/Core/Rules/RulesPage.php:4356
 msgid "Your Threads profile"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4205
+#: includes/Core/Rules/RulesPage.php:4357
 #: templates/settings.php:495
 msgid "Instagram"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4205
+#: includes/Core/Rules/RulesPage.php:4357
 msgid "Professional accounts"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4206
+#: includes/Core/Rules/RulesPage.php:4358
 #: templates/settings.php:512
 msgid "Mastodon"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4206
+#: includes/Core/Rules/RulesPage.php:4358
 msgid "Your account on any instance"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4207
+#: includes/Core/Rules/RulesPage.php:4359
 #: templates/settings.php:527
 msgid "Bluesky"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4207
+#: includes/Core/Rules/RulesPage.php:4359
 msgid "Your Bluesky profile"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4208
+#: includes/Core/Rules/RulesPage.php:4360
 #: templates/settings.php:542
 msgid "Telegram"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4208
+#: includes/Core/Rules/RulesPage.php:4360
 msgid "Channels and groups"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4209
+#: includes/Core/Rules/RulesPage.php:4361
 #: templates/settings.php:557
 msgid "Discord"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4209
+#: includes/Core/Rules/RulesPage.php:4361
 msgid "Server channels"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4210
+#: includes/Core/Rules/RulesPage.php:4362
 #: templates/settings.php:572
 msgid "Google Business Profile"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4210
+#: includes/Core/Rules/RulesPage.php:4362
 msgid "Locations you manage"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4215
+#: includes/Core/Rules/RulesPage.php:4367
 msgid "Premium connects your accounts in Settings → Social, then every rule picks which of them share the posts it republishes."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4224
+#: includes/Core/Rules/RulesPage.php:4376
 #: templates/settings.php:1554
 msgid "Networks"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4254
+#: includes/Core/Rules/RulesPage.php:4406
 msgid "Also in Premium: per-post overrides on any single post, and UTM campaign tagging appended to every shared link."
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4272
+#: includes/Core/Rules/RulesPage.php:4424
 msgid "minutes"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4273
+#: includes/Core/Rules/RulesPage.php:4425
 msgid "hours"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4275
+#: includes/Core/Rules/RulesPage.php:4427
 msgid "weeks"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4276
+#: includes/Core/Rules/RulesPage.php:4428
 msgid "months"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4277
+#: includes/Core/Rules/RulesPage.php:4429
 msgid "years"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4310
+#: includes/Core/Rules/RulesPage.php:4462
 msgid "Publish date"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4311
-#: includes/Core/Rules/RulesPage.php:4360
+#: includes/Core/Rules/RulesPage.php:4463
+#: includes/Core/Rules/RulesPage.php:4512
 msgid "Post ID"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4312
-#: includes/Core/Rules/RulesPage.php:4359
+#: includes/Core/Rules/RulesPage.php:4464
+#: includes/Core/Rules/RulesPage.php:4511
 msgid "Author"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4313
+#: includes/Core/Rules/RulesPage.php:4465
 #: includes/Pages/ContentHealthTable.php:84
 #: includes/Pages/ContentHealthTable.php:94
 msgid "Title"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4314
+#: includes/Core/Rules/RulesPage.php:4466
 msgid "Slug"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4315
-#: includes/Core/Rules/RulesPage.php:4357
+#: includes/Core/Rules/RulesPage.php:4467
+#: includes/Core/Rules/RulesPage.php:4509
 #: templates/settings.php:1579
 msgid "Random"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4316
+#: includes/Core/Rules/RulesPage.php:4468
 msgid "Comment count"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4317
+#: includes/Core/Rules/RulesPage.php:4469
 msgid "Relevance"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4318
-#: includes/Core/Rules/RulesPage.php:4358
+#: includes/Core/Rules/RulesPage.php:4470
+#: includes/Core/Rules/RulesPage.php:4510
 msgid "Menu order"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4352
+#: includes/Core/Rules/RulesPage.php:4504
 msgid "Oldest first"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4353
+#: includes/Core/Rules/RulesPage.php:4505
 msgid "Newest first"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4354
+#: includes/Core/Rules/RulesPage.php:4506
 msgid "Title, A to Z"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4355
+#: includes/Core/Rules/RulesPage.php:4507
 msgid "Title, Z to A"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4356
+#: includes/Core/Rules/RulesPage.php:4508
 msgid "Most commented"
 msgstr ""
 
 #. translators: %s: number of minutes.
-#: includes/Core/Rules/RulesPage.php:4412
+#: includes/Core/Rules/RulesPage.php:4600
 #, php-format
 msgid "Once after %s minute"
 msgid_plural "Once after %s minutes"
@@ -3838,7 +3924,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of hours.
-#: includes/Core/Rules/RulesPage.php:4414
+#: includes/Core/Rules/RulesPage.php:4602
 #, php-format
 msgid "Once after %s hour"
 msgid_plural "Once after %s hours"
@@ -3846,7 +3932,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of days.
-#: includes/Core/Rules/RulesPage.php:4416
+#: includes/Core/Rules/RulesPage.php:4604
 #, php-format
 msgid "Once after %s day"
 msgid_plural "Once after %s days"
@@ -3854,7 +3940,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of weeks.
-#: includes/Core/Rules/RulesPage.php:4418
+#: includes/Core/Rules/RulesPage.php:4606
 #, php-format
 msgid "Once after %s week"
 msgid_plural "Once after %s weeks"
@@ -3862,7 +3948,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of months.
-#: includes/Core/Rules/RulesPage.php:4420
+#: includes/Core/Rules/RulesPage.php:4608
 #, php-format
 msgid "Once after %s month"
 msgid_plural "Once after %s months"
@@ -3870,7 +3956,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of years.
-#: includes/Core/Rules/RulesPage.php:4422
+#: includes/Core/Rules/RulesPage.php:4610
 #, php-format
 msgid "Once after %s year"
 msgid_plural "Once after %s years"
@@ -3878,31 +3964,77 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: number, 2: unit.
-#: includes/Core/Rules/RulesPage.php:4426
+#: includes/Core/Rules/RulesPage.php:4614
 #, php-format
 msgid "Once after %1$s %2$s"
 msgstr ""
 
 #. translators: %s: date.
-#: includes/Core/Rules/RulesPage.php:4436
+#: includes/Core/Rules/RulesPage.php:4624
 #, php-format
 msgid "Once on %s"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4446
+#. translators: %s: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4637
+#, php-format
+msgid "Every hour, on %s"
+msgstr ""
+
+#. translators: 1: number of hours between runs, 2: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4641
+#, php-format
+msgid "Every %1$s hour, on %2$s"
+msgid_plural "Every %1$s hours, on %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4655
+#, php-format
+msgid "Every minute, on %s"
+msgstr ""
+
+#. translators: 1: number of minutes between runs, 2: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4659
+#, php-format
+msgid "Every %1$s minute, on %2$s"
+msgid_plural "Every %1$s minutes, on %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4673
+#, php-format
+msgid "Every %s"
+msgstr ""
+
+#. translators: 1: number of days between runs, 2: weekday names, such as "Mon, Wed, and Fri".
+#: includes/Core/Rules/RulesPage.php:4677
+#, php-format
+msgid "Every %1$s day, on %2$s"
+msgid_plural "Every %1$s days, on %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/Core/Rules/RulesPage.php:4691
 msgid "Every minute"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4447
+#: includes/Core/Rules/RulesPage.php:4692
 msgid "Every hour"
 msgstr ""
 
-#: includes/Core/Rules/RulesPage.php:4451
+#: includes/Core/Rules/RulesPage.php:4693
+msgid "Every day"
+msgstr ""
+
+#: includes/Core/Rules/RulesPage.php:4696
 msgid "Every year"
 msgstr ""
 
 #. translators: %s: number of minutes between runs.
-#: includes/Core/Rules/RulesPage.php:4455
+#: includes/Core/Rules/RulesPage.php:4700
 #, php-format
 msgid "Every %s minute"
 msgid_plural "Every %s minutes"
@@ -3910,7 +4042,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of hours between runs.
-#: includes/Core/Rules/RulesPage.php:4457
+#: includes/Core/Rules/RulesPage.php:4702
 #, php-format
 msgid "Every %s hour"
 msgid_plural "Every %s hours"
@@ -3918,7 +4050,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of days between runs.
-#: includes/Core/Rules/RulesPage.php:4459
+#: includes/Core/Rules/RulesPage.php:4704
 #, php-format
 msgid "Every %s day"
 msgid_plural "Every %s days"
@@ -3926,7 +4058,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of weeks between runs.
-#: includes/Core/Rules/RulesPage.php:4461
+#: includes/Core/Rules/RulesPage.php:4706
 #, php-format
 msgid "Every %s week"
 msgid_plural "Every %s weeks"
@@ -3934,7 +4066,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of months between runs.
-#: includes/Core/Rules/RulesPage.php:4463
+#: includes/Core/Rules/RulesPage.php:4708
 #, php-format
 msgid "Every %s month"
 msgid_plural "Every %s months"
@@ -3942,7 +4074,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of years between runs.
-#: includes/Core/Rules/RulesPage.php:4465
+#: includes/Core/Rules/RulesPage.php:4710
 #, php-format
 msgid "Every %s year"
 msgid_plural "Every %s years"
@@ -3950,20 +4082,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: interval count, 2: frequency.
-#: includes/Core/Rules/RulesPage.php:4469
+#: includes/Core/Rules/RulesPage.php:4714
 #, php-format
 msgid "Every %1$s %2$s"
 msgstr ""
 
 #. translators: %s: number of dates.
-#: includes/Core/Rules/RulesPage.php:4479
+#: includes/Core/Rules/RulesPage.php:4724
 #, php-format
 msgid "Custom schedule (%s date)"
 msgid_plural "Custom schedule (%s dates)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/Core/Rules/RulesPage.php:4488
+#: includes/Core/Rules/RulesPage.php:4733
 msgid "No schedule"
 msgstr ""
 
@@ -4031,60 +4163,60 @@ msgstr ""
 msgid "Rules are managed from the Republish Rules page."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:247
+#: includes/Core/ScheduleRest.php:252
 msgid "The schedule is disabled — nothing will run."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:250
+#: includes/Core/ScheduleRest.php:255
 msgid "Recurring schedules need a start date."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:261
+#: includes/Core/ScheduleRest.php:266
 msgid "This date and time is in the past — it will run right away once saved."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:267
+#: includes/Core/ScheduleRest.php:272
 msgid "Add at least one valid date (YYYY-MM-DD HH:MM:SS)."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:274
+#: includes/Core/ScheduleRest.php:279
 msgid "All custom dates are in the past — add future dates."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:280
+#: includes/Core/ScheduleRest.php:285
 msgid "Pick an end date for this schedule."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:284
+#: includes/Core/ScheduleRest.php:289
 msgid "The end date is in the past — the schedule will never run."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:291
+#: includes/Core/ScheduleRest.php:296
 msgid "The daily window start and end are identical."
 msgstr ""
 
-#: includes/Core/ScheduleRest.php:296
+#: includes/Core/ScheduleRest.php:301
 msgid "No upcoming runs — this schedule has finished."
 msgstr ""
 
 #. translators: 1: source post ID, 2: error message.
-#: includes/Core/TranslationSync.php:355
+#: includes/Core/TranslationSync.php:356
 #, php-format
 msgid "Not republished with its translation #%1$d: %2$s"
 msgstr ""
 
 #. translators: 1: source post ID, 2: language locale such as fr_FR.
-#: includes/Core/TranslationSync.php:371
+#: includes/Core/TranslationSync.php:372
 #, php-format
 msgid "Republished together with its translation #%1$d (%2$s)."
 msgstr ""
 
-#: includes/Core/TranslationSync.php:373
+#: includes/Core/TranslationSync.php:374
 msgid "unknown language"
 msgstr ""
 
 #. translators: %s: comma-separated list of post titles with their language.
-#: includes/Core/TranslationSync.php:517
+#: includes/Core/TranslationSync.php:518
 #, php-format
 msgid "The translations republished with it go back to their earlier dates too: %s."
 msgstr ""
@@ -4093,14 +4225,26 @@ msgstr ""
 msgid "Global Republish"
 msgstr ""
 
+#: includes/Engine/Runner.php:338
+msgid "Skipped: the rule that picked this post was deleted or turned off."
+msgstr ""
+
+#: includes/Engine/Runner.php:350
+msgid "Skipped: per-post republishing needs an active licence."
+msgstr ""
+
+#: includes/Engine/Runner.php:352
+msgid "Skipped: per-post republishing is turned off for this post."
+msgstr ""
+
 #. translators: %s: error message.
-#: includes/Engine/Runner.php:487
+#: includes/Engine/Runner.php:578
 #, php-format
 msgid "Error Occurred: %s"
 msgstr ""
 
 #. translators: Date & time in localized format.
-#: includes/Engine/Schedule/Manager.php:102
+#: includes/Engine/Schedule/Manager.php:142
 #, php-format
 msgid "Single Scheduled at: %s"
 msgstr ""
@@ -4113,7 +4257,7 @@ msgstr ""
 msgid "The post is no longer eligible for republishing."
 msgstr ""
 
-#: includes/Engine/StrategyUpdate.php:86
+#: includes/Engine/StrategyUpdate.php:124
 msgid "Post Updated."
 msgstr ""
 
@@ -4546,31 +4690,31 @@ msgstr ""
 msgid "The dashboard behind this message shows sample data, not your site."
 msgstr ""
 
-#: includes/Tools/Database.php:85
+#: includes/Tools/Database.php:87
 msgid "Unknown maintenance action."
 msgstr ""
 
-#: includes/Tools/Database.php:170
+#: includes/Tools/Database.php:172
 msgid "Settings were reset to their defaults."
 msgstr ""
 
-#: includes/Tools/Database.php:191
+#: includes/Tools/Database.php:211
 msgid "Republish Schedule re-generation started. It might take a couple of minutes."
 msgstr ""
 
-#: includes/Tools/Database.php:236
+#: includes/Tools/Database.php:256
 msgid "Cleanup task started. It might take a couple of minutes."
 msgstr ""
 
-#: includes/Tools/Database.php:273
+#: includes/Tools/Database.php:302
 msgid "Post de-scheduling started. It might take a couple of minutes."
 msgstr ""
 
-#: includes/Tools/Database.php:314
+#: includes/Tools/Database.php:343
 msgid "Table re-creation completed."
 msgstr ""
 
-#: includes/Tools/Database.php:326
+#: includes/Tools/Database.php:355
 msgid "Table re-creation started. It might take a couple of minutes."
 msgstr ""
 
@@ -5464,7 +5608,7 @@ msgid "Schedule any post from the editor, or Republish, Clone and Rewrite & Repu
 msgstr ""
 
 #: templates/settings.php:738
-msgid "Share republished posts to 11 networks, including Facebook, X, LinkedIn, Instagram, Threads and Bluesky, with AI captions and image cards."
+msgid "Share republished posts to 12 networks, including Facebook, X, LinkedIn, Instagram, Threads and Bluesky, with AI captions and image cards."
 msgstr ""
 
 #: templates/settings.php:742
@@ -5488,7 +5632,7 @@ msgid "Calendar & tools"
 msgstr ""
 
 #: templates/settings.php:753
-msgid "Content Calendar, Event Logs, email notifications, WPML and Polylang sync, WooCommerce filters and LinkBoost."
+msgid "Content Calendar, Event Logs, email notifications, per-language AI refresh for WPML and Polylang, WooCommerce filters and LinkBoost."
 msgstr ""
 
 #: templates/settings.php:775
@@ -6343,103 +6487,103 @@ msgstr ""
 msgid "Records every republish run, clone event, email alert, and social transmission into a high-performance log table."
 msgstr ""
 
-#: templates/settings.php:1639
+#: templates/settings.php:1641
 msgid "Enable event logging"
 msgstr ""
 
-#: templates/settings.php:1639
+#: templates/settings.php:1641
 msgid "Stores audit records for troubleshooting and analytics review on the Event Logs screen."
 msgstr ""
 
-#: templates/settings.php:1642
+#: templates/settings.php:1644
 msgid "Automatic log pruning & retention"
 msgstr ""
 
-#: templates/settings.php:1643
+#: templates/settings.php:1645
 msgid "Entries older than the chosen duration are automatically deleted during daily maintenance to conserve database space."
 msgstr ""
 
-#: templates/settings.php:1646
+#: templates/settings.php:1648
 msgid "3 Days"
 msgstr ""
 
-#: templates/settings.php:1647
+#: templates/settings.php:1649
 msgid "7 Days"
 msgstr ""
 
-#: templates/settings.php:1648
+#: templates/settings.php:1650
 msgid "15 Days"
 msgstr ""
 
-#: templates/settings.php:1649
+#: templates/settings.php:1651
 msgid "30 Days"
 msgstr ""
 
-#: templates/settings.php:1650
+#: templates/settings.php:1652
 msgid "45 Days"
 msgstr ""
 
-#: templates/settings.php:1651
+#: templates/settings.php:1653
 msgid "60 Days"
 msgstr ""
 
-#: templates/settings.php:1652
+#: templates/settings.php:1654
 msgid "90 Days"
 msgstr ""
 
-#: templates/settings.php:1653
+#: templates/settings.php:1655
 msgid "Unlimited (Never Delete)"
 msgstr ""
 
-#: templates/settings.php:1666
+#: templates/settings.php:1668
 msgid "Data & tracking"
 msgstr ""
 
-#: templates/settings.php:1666
+#: templates/settings.php:1668
 msgid "How RevivePress counts post views, and how long it keeps them. Results, Content Health and the best times to republish use these counts."
 msgstr ""
 
-#: templates/settings.php:1671
+#: templates/settings.php:1673
 msgid "Count post views without cookies or IP addresses, to see what each republish did for your traffic."
 msgstr ""
 
-#: templates/settings.php:1678
+#: templates/settings.php:1680
 msgid "Lifecycle & compatibility"
 msgstr ""
 
-#: templates/settings.php:1678
+#: templates/settings.php:1680
 msgid "Multilingual sync options and uninstall data retention policies."
 msgstr ""
 
-#: templates/settings.php:1683
+#: templates/settings.php:1685
 msgid "Republish translations together (WPML / Polylang)"
 msgstr ""
 
-#: templates/settings.php:1683
+#: templates/settings.php:1685
 msgid "When RevivePress republishes a post, its published translations get the same new date in the same run, and rules do not pick them again on their own. Undoing the republish undoes them too. With Premium, the rule's AI refresh also updates each translation in its own language."
 msgstr ""
 
-#: templates/settings.php:1685
+#: templates/settings.php:1687
 msgid "Erase all plugin data on uninstall"
 msgstr ""
 
-#: templates/settings.php:1685
+#: templates/settings.php:1687
 msgid "Deletes all plugin options, schedules, and custom log database tables when RevivePress is uninstalled from the Plugins screen."
 msgstr ""
 
-#: templates/settings.php:1699
+#: templates/settings.php:1701
 msgid "Database & schedule maintenance"
 msgstr ""
 
-#: templates/settings.php:1699
+#: templates/settings.php:1701
 msgid "Run repair routines, rebuild cron events, or purge cached post republish timestamps."
 msgstr ""
 
-#: templates/settings.php:1749
+#: templates/settings.php:1751
 msgid "Everything in the free plugin, plus:"
 msgstr ""
 
-#: templates/settings.php:1763
+#: templates/settings.php:1765
 msgid "Try it free for 7 days, no credit card needed. Your rules and settings stay as they are."
 msgstr ""
 

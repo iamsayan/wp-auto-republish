@@ -200,6 +200,11 @@ final class ScheduleRest {
         $config = $request->get_param( 'config' );
         $config = Config::sanitize( ( is_array( $config ) ? $config : array() ) );
         Config::store( $object_id, $config );
+        // A post given its own schedule is no longer "Off" for republishing
+        // (as in the editor box), or every run would be skipped.
+        if ( Config::is_enabled( $config ) ) {
+            \delete_post_meta( $object_id, '_wpar_exclude_auto_republish' );
+        }
         // Editing a schedule resets the occurrence counter (parity with the
         // metabox save path); otherwise an "end after N runs" series edited
         // here would finish early, counting runs of the previous schedule.

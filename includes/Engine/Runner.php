@@ -263,6 +263,20 @@ final class Runner {
         $result = $this->dispatch( $kind, $post_id, $this->strategy_context( Clock::now(), $rule_config, $source ) );
         if ( is_wp_error( $result ) ) {
             $this->log_failure( $post_id, $result->get_error_message(), $source );
+            if ( $pending ) {
+                // Put back the pending run this attempt replaced, or a failed
+                // manual run would silently end the post's schedule.
+                $restored = ScheduleStore::update( 'post', $post_id, array(
+                    'state'      => ScheduleStore::ACTIVE,
+                    'run_at_gmt' => max( (int) $row['run_at_gmt'], Clock::now() + MINUTE_IN_SECONDS ),
+                    'action_id'  => 0,
+                    'mode'       => (string) $row['mode'],
+                    'source'     => (string) $row['source'],
+                ) );
+                if ( $restored ) {
+                    $this->manager->ensure_action( $restored, false );
+                }
+            }
             return $result;
         }
         $this->handle_success(
@@ -315,9 +329,46 @@ final class Runner {
      * @return int|\WP_Error
      */
     private function execute( $post_id, $source, array $row ) {
-        $rule_config = $this->rule_config_for( $source );
+        $rule_id = ScheduleStore::rule_id_from_source( $source );
+        $rule = ( $rule_id ? RuleStore::get( $rule_id ) : null );
+        // A post a rule picked runs only while that rule exists and is on:
+        // deleting or turning off a rule also cancels the runs it already
+        // queued (a random delay can hold them for hours).
+        if ( $rule_id && (!$rule || 1 !== (int) $rule['enabled']) ) {
+            return new WP_Error('revivepress_ineligible', \__( 'Skipped: the rule that picked this post was deleted or turned off.', 'wp-auto-republish' ));
+        }
+        $rule_config = ( $rule ? RuleStore::decode_config( $rule ) : null );
+        // A post's own schedule runs only while per-post republishing is
+        // available for it (feature on, post type allowed, premium active):
+        // otherwise there is no screen left to change or cancel it.
+        if ( in_array( (string) $source, array('single', 'legacy-single'), true ) && !$this->single_allowed( $post_id ) ) {
+            // Premium files present but the licence inactive: paused until
+            // it is active again. Otherwise (free, setting or post type off)
+            // the schedule stops.
+            $licensed = false;
+            if ( !$licensed && class_exists( \RevivePress\Core\Premium\ScheduledEvent::class ) ) {
+                return new WP_Error('revivepress_single_paused', \__( 'Skipped: per-post republishing needs an active licence.', 'wp-auto-republish' ));
+            }
+            return new WP_Error('revivepress_single_off', \__( 'Skipped: per-post republishing is turned off for this post.', 'wp-auto-republish' ));
+        }
         $ctx = $this->strategy_context( $row['run_at_gmt'], $rule_config, $source );
         return $this->dispatch( $this->resolve_kind( $post_id, $rule_config ), $post_id, $ctx );
+    }
+
+    /**
+     * Whether per-post schedules may run for a post: premium active, the
+     * per-post schedule feature on and the post type allowed (the gates
+     * Coordinator::on_single_requested() applies when arming).
+     *
+     * @since 2.1.2
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool
+     */
+    private function single_allowed( $post_id ) {
+        $allowed = false;
+        return $allowed;
     }
 
     /**
@@ -383,8 +434,8 @@ final class Runner {
         }
         // Core operation complete: persist bookkeeping BEFORE any side effect.
         // The source is recorded too: a manual run on an idle row left the
-        // previous run's `rule:{id}` in place, so this run was counted against
-        // that rule's daily cap (count_scheduled_since()) and attributed to it.
+        // previous run's `rule:{id}` in place, so this run was attributed to
+        // that rule.
         $occurrences = (( isset( $row['occurrences'] ) ? (int) $row['occurrences'] : 0 )) + 1;
         ScheduleStore::update( 'post', $post_id, array(
             'occurrences'  => $occurrences,
@@ -394,7 +445,10 @@ final class Runner {
         $kind = ( (int) $affected_id !== (int) $post_id ? 'clone' : 'republish' );
         // Recurring series re-arm + terminal status restore. Runs before the
         // events so integrations observe the final post status.
-        $config = $this->manager->resolve_run_config( 'post', $post_id, $source );
+        // A manual run with nothing pending (run_now() gave it the "manual"
+        // source) belongs to no schedule: a finished one-time or ended
+        // series must not apply its end action (e.g. back to Draft) again.
+        $config = ( 'manual' === $source ? null : $this->manager->resolve_run_config( 'post', $post_id, $source ) );
         if ( is_array( $config ) && Config::is_enabled( $config ) ) {
             if ( Config::is_recurring( $config ) ) {
                 $this->manager->re_arm(
@@ -459,7 +513,41 @@ final class Runner {
             ScheduleStore::delete( 'post', $post_id );
             return;
         }
-        if ( 'revivepress_ineligible' === $code || 'revivepress_missing_post' === $code ) {
+        // Licence inactive: skip quietly (no log on every occurrence); a
+        // recurring series continues, so it picks up once it is active.
+        if ( 'revivepress_single_paused' === $code ) {
+            ScheduleStore::update( 'post', $post_id, array(
+                'state'      => ScheduleStore::IDLE,
+                'run_at_gmt' => 0,
+                'action_id'  => 0,
+            ) );
+            if ( $recurring ) {
+                $this->manager->re_arm(
+                    'post',
+                    $post_id,
+                    $config,
+                    (int) $row['occurrences'],
+                    $source,
+                    false
+                );
+            }
+            return;
+        }
+        // Per-post schedules turned off (free version, setting or post
+        // type): the run is skipped and the schedule stops, since there is
+        // no screen left to change or cancel it. Ineligible posts skip this
+        // run, and a recurring series continues.
+        if ( 'revivepress_single_off' === $code ) {
+            ScheduleStore::update( 'post', $post_id, array(
+                'state'        => ScheduleStore::IDLE,
+                'run_at_gmt'   => 0,
+                'action_id'    => 0,
+                'last_run_gmt' => $now,
+            ) );
+            $this->log_failure( $post_id, $error->get_error_message(), $source );
+            return;
+        }
+        if ( in_array( $code, array('revivepress_ineligible', 'revivepress_missing_post'), true ) ) {
             ScheduleStore::update( 'post', $post_id, array(
                 'state'        => ScheduleStore::IDLE,
                 'run_at_gmt'   => 0,
@@ -468,17 +556,20 @@ final class Runner {
             ) );
             $this->log_failure( $post_id, $error->get_error_message(), $source );
             if ( $recurring ) {
-                // Ineligible this time; the series itself continues.
+                // Ineligible this time; the series itself continues (and ends
+                // without its "when finished" status: nothing was republished).
                 $this->manager->re_arm(
                     'post',
                     $post_id,
                     $config,
                     (int) $row['occurrences'],
-                    $source
+                    $source,
+                    false
                 );
-            } elseif ( $enabled ) {
-                $this->manager->restore_last_status( $post_id, $config );
             }
+            // No "when finished" status here: the post was not republished,
+            // and applying it could publish a draft or pull a post out of
+            // the Trash.
             return;
         }
         $attempt = (int) $row['attempt'] + 1;

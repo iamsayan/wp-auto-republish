@@ -60,8 +60,11 @@ class Deactivate
 			delete_transient( $transient );
 		}
 
-		// Reset the notice/timestamp options.
-		delete_option( RatingNotice::OPTION );
+		// Reset the notice/timestamp options. A "never ask again" answer to
+		// the rating notice is kept, so reactivating does not ask again.
+		if ( 'never' !== get_option( RatingNotice::OPTION ) ) {
+			delete_option( RatingNotice::OPTION );
+		}
 		foreach ( RatingNotice::LEGACY_OPTIONS as $option ) {
 			delete_option( $option );
 		}

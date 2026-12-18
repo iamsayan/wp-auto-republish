@@ -66,7 +66,7 @@ class ScheduleCommand extends Command {
 	 * : Only posts queued by this rule (and the rule's own row).
 	 *
 	 * [--limit=<number>]
-	 * : Most rows to show per type, soonest first.
+	 * : Most rows to show in all, soonest first (with --type=all, across rules and posts together).
 	 * ---
 	 * default: 100
 	 * ---
@@ -143,6 +143,11 @@ class ScheduleCommand extends Command {
 
 			return $x === $y ? (int) $a['schedule_id'] - (int) $b['schedule_id'] : ( $x < $y ? -1 : 1 );
 		} );
+
+		// Each type was fetched up to --limit rows in the same order, so the
+		// soonest --limit of the merged list are exact: --limit caps the
+		// combined list, not each type.
+		$rows = \array_slice( $rows, 0, $limit );
 
 		$items = array();
 		foreach ( $rows as $row ) {

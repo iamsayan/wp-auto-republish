@@ -228,6 +228,16 @@ final class Server {
 
 		if ( Store::count_clients() >= Store::max_clients() ) {
 			Store::prune();
+
+			// Still full: make room by dropping the oldest clients that never
+			// completed an authorization, so junk registrations cannot block
+			// new connections (2.1.2). Authorized clients are kept; refuse
+			// only when every stored client was authorized.
+			$evictions = 0;
+			while ( Store::count_clients() >= Store::max_clients() && $evictions < 20 && Store::evict_unauthorized_client() ) {
+				++$evictions;
+			}
+
 			if ( Store::count_clients() >= Store::max_clients() ) {
 				return self::error( 'temporarily_unavailable', 'This site has reached its limit of registered MCP clients. Remove unused clients in RevivePress → AI Tools.', 503 );
 			}
@@ -265,14 +275,6 @@ final class Server {
 			return self::error( 'access_denied', 'MCP is turned off on this site.', 403 );
 		}
 
-		$ip   = RateLimiter::ip();
-		$wait = RateLimiter::blocked_for( 'auth', $ip );
-		if ( $wait ) {
-			$response = self::error( 'slow_down', 'Too many failed attempts from this address. Try again later.', 429 );
-			$response->header( 'Retry-After', (string) $wait );
-			return $response;
-		}
-
 		$params = self::body( $request );
 		$grant  = self::param( $params, 'grant_type' );
 
@@ -288,7 +290,18 @@ final class Server {
 			$data   = $result->get_error_data();
 			$status = \is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 400;
 
+			// The failed-attempt lockout only refuses further failures (2.1.2):
+			// a valid code or refresh token is honoured even when others
+			// behind the same egress IP have been locked out.
 			if ( \in_array( $result->get_error_code(), array( 'invalid_grant', 'invalid_client' ), true ) ) {
+				$ip   = RateLimiter::ip();
+				$wait = RateLimiter::blocked_for( 'auth', $ip );
+				if ( $wait ) {
+					$response = self::error( 'slow_down', 'Too many failed attempts from this address. Try again later.', 429 );
+					$response->header( 'Retry-After', (string) $wait );
+					return $response;
+				}
+
 				RateLimiter::hit( 'auth', $ip );
 			}
 

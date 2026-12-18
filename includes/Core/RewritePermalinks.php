@@ -65,8 +65,9 @@ class RewritePermalinks
 	}
 
 	/**
-	 * Send a 404 when the date parts in the requested URL do not match the
-	 * post's original publish date (otherwise any date would resolve).
+	 * When the date parts in the requested URL do not match the post's
+	 * original publish date, redirect a public post to its permalink and
+	 * send a 404 otherwise (so any date would not resolve).
 	 *
 	 * @since 1.4.5
 	 */
@@ -94,12 +95,57 @@ class RewritePermalinks
 		foreach ( self::DATE_TAGS as $tag => $spec ) {
 			$query_val = get_query_var( 'rvp_' . $tag );
 			if ( $query_val !== '' && intval( $query_val ) !== intval( $datetime->format( $spec[2] ) ) ) {
+				// The post resolved by its slug but under other date parts:
+				// an old URL (e.g. from before a republish or a permalink
+				// fix). Core's canonical/old-slug redirects ignore rvp_* vars,
+				// so send visitors to the current URL instead of a 404.
+				if ( $this->is_viewable( $post_id ) && ! is_preview() ) {
+					$permalink = get_permalink( $post_id );
+					$page      = (int) get_query_var( 'page' );
+					if ( is_feed() ) {
+						$permalink = get_post_comments_feed_link( $post_id, get_query_var( 'feed' ) );
+					} elseif ( is_embed() ) {
+						$permalink = get_post_embed_url( $post_id );
+					} elseif ( $permalink && $page > 1 ) {
+						$permalink = trailingslashit( $permalink ) . user_trailingslashit( (string) $page, 'single_paged' );
+					}
+					// Keep the query string (campaign tags, replytocom).
+					if ( $permalink && ! empty( $_GET ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						$permalink = add_query_arg( urlencode_deep( wp_unslash( $_GET ) ), $permalink ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+					}
+					if ( $permalink && wp_safe_redirect( $permalink, 301, 'RevivePress' ) ) {
+						exit;
+					}
+				}
+
 				global $wp_query;
 				$wp_query->set_404();
 				status_header( 404 );
 				return; // Let WP load the 404 template.
 			}
 		}
+	}
+
+	/**
+	 * Whether a post may be redirected to publicly.
+	 *
+	 * @since 2.1.2
+	 * @param int $post_id Post ID.
+	 *
+	 * @return bool
+	 */
+	private function is_viewable( $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return false;
+		}
+
+		// WordPress 5.7+.
+		if ( function_exists( 'is_post_publicly_viewable' ) ) {
+			return is_post_publicly_viewable( $post );
+		}
+
+		return 'publish' === $post->post_status && is_post_type_viewable( $post->post_type );
 	}
 
 	/**

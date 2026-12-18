@@ -121,6 +121,34 @@ final class RuleEngine {
 			return; // Already running or not due.
 		}
 
+		try {
+			$this->run_claimed( $rule_id, $rule );
+		} catch ( \Throwable $e ) {
+			// A selection listener or third-party query hook threw: never
+			// leave the rule claimed. The series moves on to its next run.
+			\error_log( sprintf( 'RevivePress rule %d: %s', $rule_id, $e->getMessage() ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+			$schedule = RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) );
+			if ( Config::is_enabled( $schedule ) && Config::is_recurring( $schedule ) ) {
+				$this->manager->re_arm( 'rule', $rule_id, $schedule, (int) $rule['occurrences'], 'rule' );
+			} else {
+				$this->manager->disable( 'rule', $rule_id );
+			}
+		}
+	}
+
+	/**
+	 * The rule tick after its schedule row was claimed: select posts, queue
+	 * them and arm the rule's next run.
+	 *
+	 * @since 2.1.2 Split out of run_rule().
+	 *
+	 * @param int   $rule_id Rule ID.
+	 * @param array $rule    Rule row.
+	 *
+	 * @return void
+	 */
+	private function run_claimed( $rule_id, array $rule ) {
 		// Decode the row loaded above rather than re-querying it.
 		$config   = RuleStore::decode_config( $rule );
 		$schedule = RuleStore::schedule_from_config( $config );
@@ -132,19 +160,13 @@ final class RuleEngine {
 		// selection acts as the cursor across ticks.
 		$limit = ( 0 === $number || -1 === $number ) ? 500 : max( 1, $number );
 
-		// Per-rule daily cap (Global parity, legacy number_of_posts_day):
-		// counts posts this rule has scheduled or run since the local midnight.
-		// count_scheduled_since() counts rows, so a post the rule picks a
-		// second time the same day (one row, re-armed) only counted once and a
-		// rule with fewer eligible posts than its cap never reached it. The
-		// per-day pick counter below closes that gap.
+		// Per-rule daily cap (Global parity, legacy number_of_posts_day): the
+		// posts this rule picked since the local midnight. Counted per pick,
+		// not per schedule row: a row is also updated when yesterday's pick
+		// runs after midnight, which would use up today's cap.
 		$daily_cap = (int) ( isset( $config['daily_cap'] ) ? $config['daily_cap'] : 0 );
 		if ( $daily_cap > 0 ) {
-			$day_start = Clock::local_to_utc( Clock::utc_to_local( Clock::now(), 'Y-m-d' ) . ' 00:00:00' );
-			$used      = max(
-				ScheduleStore::count_scheduled_since( 'rule:' . $rule_id, (int) $day_start ),
-				DailyCounter::get( 'wpar_daily_rule_', $rule_id )
-			);
+			$used      = DailyCounter::get( 'wpar_daily_rule_', $rule_id );
 			$remaining = max( 0, $daily_cap - $used );
 
 			if ( 0 === $remaining ) {
@@ -179,6 +201,11 @@ final class RuleEngine {
 		}
 
 		RuleStore::mark_run( $rule_id );
+
+		// Recorded on the schedule row too: if this process dies before the
+		// re-arm below, the reconciler finalizes the tick instead of running
+		// it again (and picking another batch of posts).
+		ScheduleStore::update( 'rule', $rule_id, array( 'last_run_gmt' => Clock::now() ) );
 
 		// Next rule occurrence. Re-read the row for the occurrence count
 		// mark_run() just incremented, and the schedule as it is now (the
@@ -271,5 +298,6 @@ final class RuleEngine {
 
 		$this->manager->disable( 'rule', $rule_id );
 		ScheduleStore::delete( 'rule', $rule_id );
+		\delete_option( Selector::CYCLE_OPTION . $rule_id );
 	}
 }

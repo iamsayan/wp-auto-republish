@@ -4,9 +4,11 @@
  *
  * Buckets (all filterable):
  *  - auth:     failed credential attempts per IP — 10 per 15 minutes, then
- *              every credentialed request from that IP gets 429 until the
- *              window ends. Requests without credentials (the normal 401
- *              discovery step) are not counted.
+ *              further failed attempts from that IP get 429 until the
+ *              window ends. A valid credential is never refused (2.1.2), so
+ *              users sharing an egress IP are not locked out. Requests
+ *              without credentials (the normal 401 discovery step) are not
+ *              counted.
  *  - call:     tools/call per user — 120 per 10 minutes.
  *  - register: dynamic client registrations per IP — 20 per hour.
  *

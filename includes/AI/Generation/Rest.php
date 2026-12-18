@@ -18,6 +18,7 @@
  */
 namespace RevivePress\AI\Generation;
 
+use RevivePress\AI\Admin\EditorBox;
 use RevivePress\AI\Settings;
 use RevivePress\AI\Support;
 defined( 'ABSPATH' ) || exit;
@@ -130,6 +131,14 @@ final class Rest {
         if ( !\current_user_can( 'edit_post', $post->ID ) ) {
             return new \WP_Error('revivepress_ai_forbidden', \__( 'You are not allowed to edit this post.', 'wp-auto-republish' ), array(
                 'status' => \rest_authorization_required_code(),
+            ));
+        }
+        // These routes serve the editor's AI box: the post types and roles
+        // chosen under AI Tools → In the Editor apply here too, not only to
+        // showing the box.
+        if ( !EditorBox::allows( $post ) ) {
+            return new \WP_Error('revivepress_ai_not_allowed', \__( 'AI writing is not turned on for you or for this post type.', 'wp-auto-republish' ), array(
+                'status' => 403,
             ));
         }
         return true;

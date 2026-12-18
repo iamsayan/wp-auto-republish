@@ -27,6 +27,13 @@ final class Selector {
      */
     const UNCHANGED_META = '_rvp_republished_modified';
 
+    /**
+     * Option prefix (+ rule ID) of the posts a rotating rule picked this cycle.
+     *
+     * @since 2.1.2
+     */
+    const CYCLE_OPTION = 'rvp_rule_cycle_';
+
     use \RevivePress\Helpers\Hooker;
     use \RevivePress\Helpers\SettingsData;
     use \RevivePress\Helpers\HelperFunctions;
@@ -67,7 +74,8 @@ final class Selector {
             $rule_id,
             $config,
             $now_utc,
-            $limit
+            $limit,
+            empty( $context['ignore_cycle'] )
         );
         if ( empty( $args ) ) {
             return array();
@@ -99,6 +107,9 @@ final class Selector {
         );
         $fetch = max( $limit, ( isset( $args['posts_per_page'] ) ? (int) $args['posts_per_page'] : $limit ) );
         $args['posts_per_page'] = $fetch;
+        // Pending Rewrite & Republish copies are never picked themselves,
+        // and are left out in the query so they don't take up the limit.
+        $this->exclude_ids( $args, self::pending_copies() );
         $include = ( !empty( $config['include_ids'] ) ? wp_parse_id_list( $config['include_ids'] ) : array() );
         $pool = $this->get_posts( $args );
         if ( empty( $include ) ) {
@@ -119,6 +130,7 @@ final class Selector {
                 'order'          => ( isset( $args['order'] ) ? $args['order'] : 'ASC' ),
                 'fields'         => 'ids',
                 'no_found_rows'  => true,
+                'has_password'   => false,
             );
             $final = $this->do_filter( 'post_query_args', $final );
             $ids = $this->get_posts( $final );
@@ -139,9 +151,11 @@ final class Selector {
          * @param int   $limit   Posts the run will use.
          * @param array $context Selection context (`live`).
          */
+        $ids = wp_parse_id_list( $ids );
+        $candidates = !empty( $ids );
         $ids = $this->do_filter(
             'rule_selected_posts',
-            wp_parse_id_list( $ids ),
+            $ids,
             $rule_id,
             $config,
             $limit,
@@ -150,8 +164,83 @@ final class Selector {
         $ids = array_slice( wp_parse_id_list( $ids ), 0, $limit );
         // Final list. Translations are not added here: Core\TranslationSync
         // re-dates them together with the post that is picked.
-        $ids = $this->do_filter( 'filtered_post_ids', $ids );
-        return wp_parse_id_list( $ids );
+        $ids = wp_parse_id_list( $this->do_filter( 'filtered_post_ids', $ids ) );
+        if ( self::rotates( $config ) ) {
+            $cycle = self::cycle( $rule_id );
+            // Every eligible post had its turn: start a new cycle. Only when
+            // the query itself came back empty: a selection filter (AI
+            // selection, Search targeting) that skipped every candidate is
+            // not the end of a cycle. The stored cycle is only replaced once
+            // the new one has a pick, and a preview never changes it.
+            if ( !$candidates && !empty( $cycle ) && empty( $context['rotated'] ) ) {
+                return $this->select_for_rule(
+                    $rule_id,
+                    $limit,
+                    $now_utc,
+                    array_merge( $context, array(
+                        'rotated'      => true,
+                        'ignore_cycle' => true,
+                    ) )
+                );
+            }
+            if ( $context['live'] && !empty( $ids ) ) {
+                $cycle = ( empty( $context['rotated'] ) ? array_merge( $cycle, $ids ) : $ids );
+                // Bounded: a very large rule starts over rather than growing
+                // its exclusion list forever.
+                \update_option( self::CYCLE_OPTION . $rule_id, ( count( $cycle ) > 5000 ? $ids : $cycle ), false );
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Pending Rewrite & Republish copies: posts whose original still points
+     * back to them. A leftover link meta on an ordinary post does not count.
+     *
+     * @since 2.1.2
+     *
+     * @return int[]
+     */
+    private static function pending_copies() {
+        global $wpdb;
+        return wp_parse_id_list( $wpdb->get_col( 
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            "SELECT c.post_id FROM {$wpdb->postmeta} c INNER JOIN {$wpdb->postmeta} o ON o.post_id = c.meta_value AND o.meta_key = 'wpar_rewrite_post_id' AND o.meta_value = c.post_id WHERE c.meta_key = 'wpar_original_post_id' LIMIT 1000"
+         ) );
+    }
+
+    /**
+     * Whether a rule's runs need to take turns explicitly.
+     *
+     * Republishing "oldest first" moves the post to the newest date, so the
+     * next run picks another one by itself. A Duplicate run leaves the post
+     * as it is, and other orders (title, ID, menu order, comments, newest
+     * first) still put the same post first after it was republished.
+     *
+     * @since 2.1.2
+     *
+     * @param array $config Rule config.
+     *
+     * @return bool
+     */
+    private static function rotates( array $config ) {
+        $orderby = ( isset( $config['orderby'] ) && '' !== (string) $config['orderby'] ? (string) $config['orderby'] : 'date' );
+        $order = ( isset( $config['order'] ) ? (string) $config['order'] : 'old_first' );
+        $action = ( isset( $config['republish_action'] ) ? (string) $config['republish_action'] : 'repost' );
+        return 'clone' === $action || 'date' !== $orderby || 'new_first' === $order;
+    }
+
+    /**
+     * Posts a rule already picked in its current cycle.
+     *
+     * @since 2.1.2
+     *
+     * @param int $rule_id Rule ID.
+     *
+     * @return int[]
+     */
+    public static function cycle( $rule_id ) {
+        return wp_parse_id_list( (array) \get_option( self::CYCLE_OPTION . (int) $rule_id, array() ) );
     }
 
     /**
@@ -200,6 +289,8 @@ final class Selector {
      * @param array $config  Rule selection config.
      * @param int   $now_utc Current UTC epoch.
      * @param int   $limit   Result limit.
+     * @param bool  $use_cycle Leave out the posts a rotating rule already
+     *                         picked this cycle (since 2.1.2).
      *
      * @return array Empty when the rule has no post types.
      */
@@ -207,7 +298,8 @@ final class Selector {
         $rule_id,
         array $config,
         $now_utc,
-        $limit
+        $limit,
+        $use_cycle = true
     ) {
         $post_types = array_values( array_filter( array_map( 'sanitize_key', (array) (( isset( $config['post_types'] ) ? $config['post_types'] : array() )) ) ) );
         if ( empty( $post_types ) ) {
@@ -224,6 +316,7 @@ final class Selector {
             'order'          => ( 'new_first' === $order ? 'DESC' : 'ASC' ),
             'fields'         => 'ids',
             'no_found_rows'  => true,
+            'has_password'   => false,
             'meta_query'     => $this->exclusion_meta_query(),
         );
         if ( isset( $config['thumbnail'] ) && 'enable' === $config['thumbnail'] ) {
@@ -254,6 +347,10 @@ final class Selector {
         // legacy setting wpar_override_category_tag).
         if ( !empty( $config['exclude_ids'] ) ) {
             $this->exclude_ids( $args, $config['exclude_ids'] );
+        }
+        // Rules whose run does not move a post out of first place take turns.
+        if ( $use_cycle && self::rotates( $config ) ) {
+            $this->exclude_ids( $args, self::cycle( $rule_id ) );
         }
         $args = $this->do_filter( 'query_args_rule', $args, $rule_id );
         // Generic escape hatch: rule-driven selection also passes through
@@ -421,7 +518,12 @@ final class Selector {
                 ),
                 array(
                     'key'     => ScheduleStore::STATE_META,
-                    'value'   => array(ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING),
+                    'value'   => array(
+                        ScheduleStore::ACTIVE,
+                        ScheduleStore::QUEUED,
+                        ScheduleStore::RUNNING,
+                        ScheduleStore::FAILED
+                    ),
                     'compare' => 'NOT IN',
                 ),
             ),

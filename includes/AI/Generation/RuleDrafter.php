@@ -596,23 +596,8 @@ final class RuleDrafter {
 		$repeats = isset( $sched['repeats'] ) ? $sched['repeats'] : 'daily';
 		$every   = \max( 1, (int) ( isset( $sched['every'] ) ? $sched['every'] : 1 ) );
 		$time    = self::time_text( isset( $sched['at_time'] ) ? (string) $sched['at_time'] : '' );
-		$days    = array();
 
-		foreach ( (array) ( isset( $sched['weekdays'] ) ? $sched['weekdays'] : array() ) as $day ) {
-			$epoch = \strtotime( 'next ' . $day );
-			if ( $epoch ) {
-				$days[] = \date_i18n( 'D', $epoch );
-			}
-		}
-
-		if ( \in_array( $repeats, array( 'minutes', 'hourly' ), true ) ) {
-			$text = RulesPage::schedule_summary( $sched );
-		} elseif ( 'daily' === $repeats && 1 === $every && $days && \count( $days ) < 7 ) {
-			/* translators: %s: weekday names. */
-			$text = \sprintf( \__( 'Every %s', 'wp-auto-republish' ), \implode( ', ', $days ) );
-		} elseif ( 'daily' === $repeats && 1 === $every ) {
-			$text = \__( 'Every day', 'wp-auto-republish' );
-		} elseif ( 'weekly' === $repeats && 1 === $every ) {
+		if ( 'weekly' === $repeats && 1 === $every ) {
 			$start = isset( $sched['start_date'] ) ? \strtotime( (string) $sched['start_date'] ) : 0;
 			if ( $start ) {
 				/* translators: %s: weekday name. */

@@ -76,6 +76,30 @@ trait StrategyHelpers {
 	}
 
 	/**
+	 * The time a run dates the post with: its scheduled time when the run
+	 * is on time or a little late (it keeps its slot, such as a random
+	 * delay inside a daily window), otherwise now. A run held up for longer
+	 * (site offline, WP-Cron not firing on a quiet site) would otherwise
+	 * date the post in the past, below the posts published since.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @param int $run_at_utc Scheduled UTC epoch (0 = now).
+	 *
+	 * @return int UTC epoch.
+	 */
+	private function run_time( $run_at_utc ) {
+		$now        = Clock::now();
+		$run_at_utc = (int) $run_at_utc;
+
+		if ( $run_at_utc <= 0 || $run_at_utc > $now || $now - $run_at_utc > 15 * MINUTE_IN_SECONDS ) {
+			return $now;
+		}
+
+		return $run_at_utc;
+	}
+
+	/**
 	 * Build the post_date / post_date_gmt pair for a UTC epoch.
 	 *
 	 * The GMT value is derived from the epoch rather than re-parsed from the

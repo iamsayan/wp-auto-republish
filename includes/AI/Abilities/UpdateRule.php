@@ -126,6 +126,13 @@ final class UpdateRule extends Ability {
 		$config  = Helpers::config_from_input( $input, RuleStore::sanitize_config( RuleStore::decode_config( $rule ) ) );
 
 		$fields['enabled'] = $enabled ? 1 : 0;
+
+		// A new schedule starts its "end after N runs" count again (same as
+		// the rule builder, RulesPage::persist()).
+		if ( Config::starts_new_series( RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) ), $config['schedule'] ) ) {
+			$fields['occurrences'] = 0;
+		}
+
 		RuleStore::update( $rule_id, $fields );
 		RuleStore::save_config( $rule_id, $config );
 

@@ -455,11 +455,18 @@ class RulesPage {
         $config = RuleStore::sanitize_config( ( isset( $raw['config'] ) && is_array( $raw['config'] ) ? $raw['config'] : array() ) );
         $config['schedule'] = Config::from_request( ( isset( $raw['schedule'] ) && is_array( $raw['schedule'] ) ? $raw['schedule'] : array() ) );
         $created = false;
-        if ( $rule_id && RuleStore::get( $rule_id ) ) {
-            RuleStore::update( $rule_id, array(
+        $stored = ( $rule_id ? RuleStore::get( $rule_id ) : null );
+        if ( $stored ) {
+            $fields = array(
                 'name'    => RuleStore::sanitize_name( $name ),
                 'enabled' => ( $enabled ? 1 : 0 ),
-            ) );
+            );
+            // A changed schedule is a new series: "End after N runs" counts
+            // from zero again, as it does for a post's own schedule.
+            if ( Config::starts_new_series( RuleStore::schedule_from_config( RuleStore::decode_config( $stored ) ), $config['schedule'] ) ) {
+                $fields['occurrences'] = 0;
+            }
+            RuleStore::update( $rule_id, $fields );
             RuleStore::save_config( $rule_id, $config );
         } else {
             // License limit (Free = 1 rule, Premium = unlimited). Creating
@@ -1520,7 +1527,7 @@ class RulesPage {
         ?>
 			</div>
 
-			<p class="py-6 text-center italic text-ink-400" id="rvp-cards-empty" hidden><?php 
+			<p class="py-6 text-center italic text-ink-500" id="rvp-cards-empty" hidden><?php 
         \esc_html_e( 'No rules match your search.', 'wp-auto-republish' );
         ?></p>
 		</div>
@@ -1544,7 +1551,7 @@ class RulesPage {
             \__( 'Per-post republish scheduling from the post editor', 'wp-auto-republish' ),
             \__( 'Automatic social sharing to Facebook, X, Pinterest, Tumblr, LinkedIn, Threads, Instagram, Mastodon, Bluesky, Telegram, Discord & Google Business Profile', 'wp-auto-republish' ),
             \__( 'Email notifications and one-click instant republish actions', 'wp-auto-republish' ),
-            \__( 'WPML & Polylang sync, cache purging and priority support', 'wp-auto-republish' )
+            \__( 'Per-language AI refresh for WPML & Polylang, per-post cache purging and priority support', 'wp-auto-republish' )
         );
         self::wrap_open();
         ?>
@@ -2583,7 +2590,9 @@ class RulesPage {
             'sat'
         );
         $weekdays = (array) (( isset( $sched['weekdays'] ) ? $sched['weekdays'] : array() ));
-        $day_labels = ( isset( $GLOBALS['wp_locale'] ) && $GLOBALS['wp_locale'] ? $GLOBALS['wp_locale']->weekday_abbrev : array(
+        // WP_Locale::$weekday_abbrev is keyed by the translated day name,
+        // not by index: resolve each index through get_weekday().
+        $day_labels = array(
             'Sun',
             'Mon',
             'Tue',
@@ -2591,7 +2600,12 @@ class RulesPage {
             'Thu',
             'Fri',
             'Sat'
-        ) );
+        );
+        if ( isset( $GLOBALS['wp_locale'] ) && $GLOBALS['wp_locale'] instanceof \WP_Locale ) {
+            foreach ( $day_keys as $index => $day ) {
+                $day_labels[$index] = $GLOBALS['wp_locale']->get_weekday_abbrev( $GLOBALS['wp_locale']->get_weekday( $index ) );
+            }
+        }
         self::field_open( \__( 'Run on weekdays', 'wp-auto-republish' ), \__( 'Runs only on the selected days. Leave all unchecked for every day.', 'wp-auto-republish' ), array(
             'when' => $recurring + array(
                 $name( 'repeats' ) => 'daily|hourly|minutes',
@@ -2749,9 +2763,21 @@ class RulesPage {
      */
     private function render_selection_fields( array $config ) {
         $premium = \revivepress_fs()->can_use_premium_code__premium_only();
-        $post_types = \get_post_types( array(
-            'public' => true,
-        ), 'objects' );
+        // Free: built-in types only; custom post types are listed below as a
+        // locked premium row (RuleStore::sanitize_config() drops them too).
+        $post_types = $this->get_post_types();
+        $locked_types = array();
+        if ( !$premium ) {
+            foreach ( \get_post_types( array(
+                'public'   => true,
+                '_builtin' => false,
+            ), 'objects' ) as $post_type ) {
+                $label = $this->get_listable_post_type_label( $post_type );
+                if ( null !== $label ) {
+                    $locked_types[$post_type->name] = $label;
+                }
+            }
+        }
         $statuses = \array_merge( \get_post_statuses(), array(
             'future'  => \__( 'Scheduled', 'wp-auto-republish' ),
             'private' => \__( 'Private', 'wp-auto-republish' ),
@@ -2779,25 +2805,58 @@ class RulesPage {
         ?>
 				<div class="flex w-full max-w-full flex-wrap justify-start gap-2" data-rvp-post-types>
 					<?php 
-        foreach ( $post_types as $post_type ) {
+        foreach ( $post_types as $post_type => $label ) {
             ?>
 						<?php 
             self::chip(
                 'rvp_rule[config][post_types][]',
-                $post_type->name,
-                $post_type->labels->name,
-                \in_array( $post_type->name, $selected_types, true )
+                $post_type,
+                $label,
+                \in_array( $post_type, $selected_types, true )
             );
             ?>
 					<?php 
         }
         ?>
 				</div>
-				<p class="mt-1.5 mb-0 text-xs text-ink-400 not-italic" data-rvp-types-warning hidden><?php 
+				<p class="mt-1.5 mb-0 text-xs text-danger not-italic" data-rvp-types-warning hidden><?php 
         \esc_html_e( 'Select at least one post type.', 'wp-auto-republish' );
         ?></p>
 			<?php 
         self::field_close();
+        ?>
+
+			<?php 
+        if ( !empty( $locked_types ) ) {
+            ?>
+				<?php 
+            self::field_open( \__( 'Custom post types', 'wp-auto-republish' ), \__( 'Republish products, portfolios and other custom content types.', 'wp-auto-republish' ), array(
+                'locked' => true,
+                'ctrl'   => 'rvp-field__ctrl--full',
+            ) );
+            ?>
+					<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
+						<?php 
+            foreach ( $locked_types as $post_type => $label ) {
+                ?>
+							<?php 
+                self::chip(
+                    '',
+                    $post_type,
+                    $label,
+                    false,
+                    true
+                );
+                ?>
+						<?php 
+            }
+            ?>
+					</div>
+				<?php 
+            self::field_close();
+            ?>
+			<?php 
+        }
         ?>
 
 			<?php 
@@ -2840,9 +2899,11 @@ class RulesPage {
         ?>">
 						<?php 
         $rendered = array();
+        // Free: post categories and tags only (custom taxonomies
+        // are premium and listed in the locked row below).
         foreach ( $this->get_taxonomies( array(
             'public' => true,
-        ), false, false ) as $taxonomy ) {
+        ), false, !$premium ) as $taxonomy ) {
             // A taxonomy with no terms would render an empty heading.
             if ( empty( $taxonomy['categories'] ) ) {
                 continue;
@@ -2857,7 +2918,8 @@ class RulesPage {
         // Stored terms the list above did not render (deleted term,
         // taxonomy no longer listed) stay selected so the next save
         // does not silently drop them from the rule.
-        foreach ( array_diff( array_map( 'strval', $taxonomies ), $rendered ) as $taxonomy ) {
+        // Values this build cannot use are left out: saving drops them.
+        foreach ( array_filter( array_diff( array_map( 'strval', $taxonomies ), $rendered ), array(RuleStore::class, 'is_allowed_term') ) as $taxonomy ) {
             $data = $this->process_taxonomy( $taxonomy );
             $term = ( \is_array( $data ) && \count( $data ) >= 2 ? \get_term( (int) $data[1] ) : null );
             $label = ( $term && !\is_wp_error( $term ) ? $term->name : $taxonomy );
@@ -2868,6 +2930,40 @@ class RulesPage {
 				</div>
 			<?php 
         self::field_close();
+        ?>
+
+			<?php 
+        $locked_taxonomies = ( $premium ? array() : $this->locked_taxonomies() );
+        if ( !empty( $locked_taxonomies ) ) {
+            ?>
+				<?php 
+            self::field_open( \__( 'Custom taxonomies', 'wp-auto-republish' ), \__( 'Include or exclude terms of custom taxonomies, such as product categories.', 'wp-auto-republish' ), array(
+                'locked' => true,
+                'ctrl'   => 'rvp-field__ctrl--full',
+            ) );
+            ?>
+					<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
+						<?php 
+            foreach ( $locked_taxonomies as $taxonomy => $label ) {
+                ?>
+							<?php 
+                self::chip(
+                    '',
+                    $taxonomy,
+                    $label,
+                    false,
+                    true
+                );
+                ?>
+						<?php 
+            }
+            ?>
+					</div>
+				<?php 
+            self::field_close();
+            ?>
+			<?php 
+        }
         ?>
 
 			<?php 
@@ -3058,6 +3154,8 @@ class RulesPage {
      * @param string $value   Input value.
      * @param string $label   Visible label.
      * @param bool   $checked Whether the chip is selected.
+     * @param bool   $locked  Premium-locked preview: disabled, never submitted.
+     *                        Since 2.1.2.
      *
      * @return void
      */
@@ -3065,24 +3163,66 @@ class RulesPage {
         $name,
         $value,
         $label,
-        $checked
+        $checked,
+        $locked = false
     ) {
         ?>
 		<label class="rvp-chip<?php 
         echo ( $checked ? ' is-active' : '' );
         ?>">
-			<input type="checkbox" name="<?php 
-        echo \esc_attr( $name );
-        ?>" value="<?php 
-        echo \esc_attr( $value );
-        ?>" <?php 
-        \checked( $checked );
-        ?> />
+			<?php 
+        if ( $locked ) {
+            ?>
+				<input type="checkbox" value="<?php 
+            echo \esc_attr( $value );
+            ?>" disabled="disabled" />
+			<?php 
+        } else {
+            ?>
+				<input type="checkbox" name="<?php 
+            echo \esc_attr( $name );
+            ?>" value="<?php 
+            echo \esc_attr( $value );
+            ?>" <?php 
+            \checked( $checked );
+            ?> />
+			<?php 
+        }
+        ?>
 			<span><?php 
         echo \esc_html( $label );
         ?></span>
 		</label>
 		<?php 
+    }
+
+    /**
+     * Custom taxonomies the free build lists as a locked premium row in the
+     * rule builder: public, non-built-in taxonomies, without the WooCommerce
+     * housekeeping and attribute ones.
+     *
+     * @since 2.1.2
+     *
+     * @return array<string, string> Labels keyed by taxonomy name.
+     */
+    private function locked_taxonomies() {
+        $skip = array(
+            'product_shipping_class',
+            'product_visibility',
+            'product_type',
+            'post_format'
+        );
+        $out = array();
+        foreach ( \get_taxonomies( array(
+            'public'   => true,
+            '_builtin' => false,
+        ), 'objects' ) as $taxonomy ) {
+            if ( !\is_object( $taxonomy ) || \in_array( $taxonomy->name, $skip, true ) || 0 === \strpos( $taxonomy->name, 'pa_' ) ) {
+                continue;
+            }
+            $out[$taxonomy->name] = ( isset( $taxonomy->labels->name ) && '' !== (string) $taxonomy->labels->name ? (string) $taxonomy->labels->name : $taxonomy->name );
+        }
+        return $out;
     }
 
     /**
@@ -4045,6 +4185,18 @@ class RulesPage {
 				var sync = function () {
 					var chip = form.querySelector( 'input[name="rvp_rule[config][post_types][]"][value="product"]' );
 					card.hidden = ! ( chip && chip.checked );
+
+					// A hidden field holding a value the browser rejects would
+					// silently block saving the rule: leave it out while hidden.
+					card.querySelectorAll( 'input' ).forEach( function ( input ) {
+						if ( card.hidden && input.validity && ! input.validity.valid && ! input.disabled ) {
+							input.disabled = true;
+							input.setAttribute( 'data-rvp-invalid-hidden', '1' );
+						} else if ( ! card.hidden && input.hasAttribute( 'data-rvp-invalid-hidden' ) ) {
+							input.disabled = false;
+							input.removeAttribute( 'data-rvp-invalid-hidden' );
+						}
+					} );
 				};
 				form.addEventListener( 'change', sync );
 				sync();
@@ -4395,6 +4547,42 @@ class RulesPage {
     }
 
     /**
+     * Short names of the weekdays a schedule is limited to, in the site's
+     * week order; empty when it runs every day.
+     *
+     * @since 2.1.2
+     *
+     * @param array $sched Schedule config.
+     *
+     * @return string[]
+     */
+    private static function weekday_names( array $sched ) {
+        global $wp_locale;
+        $keys = array(
+            'sun',
+            'mon',
+            'tue',
+            'wed',
+            'thu',
+            'fri',
+            'sat'
+        );
+        $chosen = \array_intersect( $keys, (array) (( isset( $sched['weekdays'] ) ? $sched['weekdays'] : array() )) );
+        if ( empty( $chosen ) || \count( $chosen ) === 7 ) {
+            return array();
+        }
+        $start = (int) \get_option( 'start_of_week', 1 );
+        $names = array();
+        for ($i = 0; $i < 7; $i++) {
+            $index = ($start + $i) % 7;
+            if ( \in_array( $keys[$index], $chosen, true ) ) {
+                $names[] = $wp_locale->get_weekday_abbrev( $wp_locale->get_weekday( $index ) );
+            }
+        }
+        return $names;
+    }
+
+    /**
      * Human-readable schedule summary.
      *
      * @param array $sched Normalized schedule config.
@@ -4439,6 +4627,63 @@ class RulesPage {
             case 'recurring':
                 $repeats = ( isset( $sched['repeats'] ) ? $sched['repeats'] : 'daily' );
                 $every = ( isset( $sched['every'] ) ? (int) $sched['every'] : 1 );
+                // Daily, hourly and minute runs limited to some weekdays: name
+                // the days, as the engine skips the others.
+                $days = ( \in_array( $repeats, array('daily', 'hourly', 'minutes'), true ) ? self::weekday_names( $sched ) : array() );
+                if ( $days && 'hourly' === $repeats ) {
+                    $list = \wp_sprintf( '%l', $days );
+                    if ( 1 === $every ) {
+                        /* translators: %s: weekday names, such as "Mon, Wed, and Fri". */
+                        return sprintf( \__( 'Every hour, on %s', 'wp-auto-republish' ), $list );
+                    }
+                    return sprintf( 
+                        /* translators: 1: number of hours between runs, 2: weekday names, such as "Mon, Wed, and Fri". */
+                        \_n(
+                            'Every %1$s hour, on %2$s',
+                            'Every %1$s hours, on %2$s',
+                            $every,
+                            'wp-auto-republish'
+                        ),
+                        \number_format_i18n( $every ),
+                        $list
+                     );
+                }
+                if ( $days && 'minutes' === $repeats ) {
+                    $list = \wp_sprintf( '%l', $days );
+                    if ( 1 === $every ) {
+                        /* translators: %s: weekday names, such as "Mon, Wed, and Fri". */
+                        return sprintf( \__( 'Every minute, on %s', 'wp-auto-republish' ), $list );
+                    }
+                    return sprintf( 
+                        /* translators: 1: number of minutes between runs, 2: weekday names, such as "Mon, Wed, and Fri". */
+                        \_n(
+                            'Every %1$s minute, on %2$s',
+                            'Every %1$s minutes, on %2$s',
+                            $every,
+                            'wp-auto-republish'
+                        ),
+                        \number_format_i18n( $every ),
+                        $list
+                     );
+                }
+                if ( $days ) {
+                    $list = \wp_sprintf( '%l', $days );
+                    if ( 1 === $every ) {
+                        /* translators: %s: weekday names, such as "Mon, Wed, and Fri". */
+                        return sprintf( \__( 'Every %s', 'wp-auto-republish' ), $list );
+                    }
+                    return sprintf( 
+                        /* translators: 1: number of days between runs, 2: weekday names, such as "Mon, Wed, and Fri". */
+                        \_n(
+                            'Every %1$s day, on %2$s',
+                            'Every %1$s days, on %2$s',
+                            $every,
+                            'wp-auto-republish'
+                        ),
+                        \number_format_i18n( $every ),
+                        $list
+                     );
+                }
                 // "Every day", "Every 2 days": the count only when it is not 1. The
                 // one-run text is its own string: a plural singular without the
                 // number is wrong in languages that use it for 21, 31, ...

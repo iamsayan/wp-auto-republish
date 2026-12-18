@@ -218,10 +218,28 @@ abstract class Ability {
 					'show_in_rest' => true,
 					// Picked up by the official MCP adapter plugin only once
 					// the owner turns MCP on, same switch as our own endpoint.
-					'mcp'          => array( 'public' => (bool) Settings::get( 'mcp_enabled' ) ),
+					// Abilities that change things also need "Allow changes"
+					// (mcp_allow_write), as on our own endpoint (2.1.2).
+					'mcp'          => array( 'public' => $this->mcp_public() ),
 				),
 			)
 		);
+	}
+
+	/**
+	 * Whether the official MCP adapter may expose this ability: MCP is on
+	 * and the ability only reads, or the owner allows changes over MCP.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @return bool
+	 */
+	private function mcp_public() {
+		if ( ! Settings::get( 'mcp_enabled' ) ) {
+			return false;
+		}
+
+		return $this->is_readonly() || (bool) Settings::get( 'mcp_allow_write' );
 	}
 
 	/* ------------------------------------------------------------------ *

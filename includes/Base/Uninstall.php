@@ -62,17 +62,31 @@ class Uninstall
 	 */
 	public static function uninstall() {
 		if ( ! is_multisite() ) {
-			self::maybe_remove_options();
+			if ( self::maybe_remove_options() ) {
+				self::remove_user_meta();
+			}
 			return;
 		}
 
 		// Every site, including archived/spammed/deleted-flagged ones: they
 		// still hold the plugin's tables and options.
+		$all_opted_in = true;
+		$visited      = 0;
 		self::for_each_site(
-			function () {
-				self::maybe_remove_options();
+			function () use ( &$all_opted_in, &$visited ) {
+				++$visited;
+				if ( ! self::maybe_remove_options() ) {
+					$all_opted_in = false;
+				}
 			}
 		);
+
+		// The usermeta table is shared by the whole network: remove the
+		// plugin's user meta only when every site opted in to data removal,
+		// so one site's choice never wipes another site's per-user state.
+		if ( $all_opted_in && $visited > 0 ) {
+			self::remove_user_meta();
+		}
 	}
 
 	/**
@@ -104,15 +118,22 @@ class Uninstall
 	}
 
 	/**
-	 * Remove data only if the per-site uninstall opt-in is enabled.
+	 * Remove data only if the per-site uninstall opt-in is enabled. User meta
+	 * is network-wide, so it is left to uninstall().
+	 *
+	 * @since 2.1.2 Returns whether the site opted in; no longer removes user meta.
+	 *
+	 * @return bool Whether this site opted in (and its data was removed).
 	 */
 	private static function maybe_remove_options() {
 		$options = get_option( 'wpar_plugin_settings' );
 		if ( ! isset( $options['wpar_remove_plugin_data'] ) || ! ( $options['wpar_remove_plugin_data'] == 1 ) ) {
-			return;
+			return false;
 		}
 
-		self::remove_options();
+		self::remove_options( false );
+
+		return true;
 	}
 
 	/**
@@ -137,6 +158,8 @@ class Uninstall
 			'rvp_rating_notice',
 			'revivepress_hide_permalink_notice',
 			'rvp_social_accounts',
+			'rvp_social_accounts_lock',
+			'rvp_rewrite_merge_since',
 			'rvp_social_health',
 			'wpar_facebook_accounts_db',
 			'wpar_twitter_accounts_db',
@@ -189,6 +212,7 @@ class Uninstall
 			'revivepress_install_date',
 			'revivepress_state',
 			'revivepress_cycle_lock',
+			'revivepress_light_reconcile',
 			'rvp_social_queue_lock', // Engine\Lock row of the social re-share queue.
 			'rvp_unify_lock',
 			'rvp_log_migrated',
@@ -339,6 +363,9 @@ class Uninstall
 			)
 		);
 
+		// Rule rotation cycles (Engine\Selector, plain options).
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'rvp_rule_cycle_' ) . '%' ) );
+
 		// AI layer: MCP rate-limit counters and markers (`rvp_mcp_*`), and
 		// AI budgets, Assistant chats/pending actions and the provider
 		// capability cache (`rvp_ai_*`).
@@ -347,7 +374,8 @@ class Uninstall
 		// Search & SEO: OAuth pending marker, URL-miss cache, IndexNow retry
 		// counter (`rvp_seo_*`).
 		// Content Health: overlap scan cache (`rvp_health_*`).
-		foreach ( array( 'rvp_mcp_', 'rvp_ai_', 'rvp_insights_', 'rvp_seo_', 'rvp_health_' ) as $prefix ) {
+		// Plus the social card warm-up throttle (`rvp_card_warm_*`).
+		foreach ( array( 'rvp_mcp_', 'rvp_ai_', 'rvp_insights_', 'rvp_seo_', 'rvp_health_', 'rvp_card_' ) as $prefix ) {
 			$wpdb->query(
 				$wpdb->prepare(
 					"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
@@ -367,10 +395,34 @@ class Uninstall
 	}
 
 	/**
+	 * Delete the plugin's per-user state (`rvp_*` / `wpar_*` user meta, such
+	 * as the social health notice dismissal). The usermeta table is
+	 * network-wide on multisite.
+	 *
+	 * @since 2.1.2
+	 */
+	public static function remove_user_meta() {
+		global $wpdb;
+
+		$user_where = $wpdb->prepare(
+			'WHERE meta_key LIKE %s OR meta_key LIKE %s',
+			$wpdb->esc_like( 'rvp_' ) . '%',
+			$wpdb->esc_like( 'wpar_' ) . '%'
+		);
+		$wpdb->query( "DELETE FROM {$wpdb->usermeta} {$user_where}" ); // phpcs:ignore
+	}
+
+	/**
 	 * Remove all plugin data for the current site: options, transients, post
 	 * and user metas, legacy posts, the plugin's tables and legacy caps.
+	 *
+	 * @since 2.1.2 Added the `$user_meta` parameter.
+	 *
+	 * @param bool $user_meta Optional. Also remove the plugin's user meta. The
+	 *                        usermeta table is shared by every site of a
+	 *                        network. Default true.
 	 */
-	public static function remove_options() {
+	public static function remove_options( $user_meta = true ) {
 		global $wpdb;
 
 		foreach ( self::get_options() as $option ) {
@@ -383,13 +435,9 @@ class Uninstall
 		// Delete post meta (prefix anchored, so other plugins' metas stay untouched).
 		$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE " . self::post_meta_condition() ); // phpcs:ignore
 
-		// Delete per-user state (the social health notice dismissal).
-		$user_where = $wpdb->prepare(
-			'WHERE meta_key LIKE %s OR meta_key LIKE %s',
-			$wpdb->esc_like( 'rvp_' ) . '%',
-			$wpdb->esc_like( 'wpar_' ) . '%'
-		);
-		$wpdb->query( "DELETE FROM {$wpdb->usermeta} {$user_where}" ); // phpcs:ignore
+		if ( $user_meta ) {
+			self::remove_user_meta();
+		}
 
 		// Delete the legacy post types. Not licence-gated: a free build (or a
 		// premium one whose licence lapsed) inherits these rows from 1.x / Pro

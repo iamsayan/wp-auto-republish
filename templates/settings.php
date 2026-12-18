@@ -735,7 +735,7 @@ $rvp_pro_features = array(
 	array(
 		'icon'  => 'dashicons-share',
 		'title' => __( 'Social sharing', 'wp-auto-republish' ),
-		'text'  => __( 'Share republished posts to 11 networks, including Facebook, X, LinkedIn, Instagram, Threads and Bluesky, with AI captions and image cards.', 'wp-auto-republish' ),
+		'text'  => __( 'Share republished posts to 12 networks, including Facebook, X, LinkedIn, Instagram, Threads and Bluesky, with AI captions and image cards.', 'wp-auto-republish' ),
 	),
 	array(
 		'icon'  => 'dashicons-lightbulb',
@@ -750,7 +750,7 @@ $rvp_pro_features = array(
 	array(
 		'icon'  => 'dashicons-calendar-alt',
 		'title' => __( 'Calendar & tools', 'wp-auto-republish' ),
-		'text'  => __( 'Content Calendar, Event Logs, email notifications, WPML and Polylang sync, WooCommerce filters and LinkBoost.', 'wp-auto-republish' ),
+		'text'  => __( 'Content Calendar, Event Logs, email notifications, per-language AI refresh for WPML and Polylang, WooCommerce filters and LinkBoost.', 'wp-auto-republish' ),
 	),
 );
 
@@ -881,7 +881,7 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 							<div class="rvp-subfields" data-rvp-when='[{"n":"wpar_plugin_settings[wpar_republish_position]","is":"before_content|after_content"}]'>
 
 								<?php $rvp_field_open( __( 'Banner prefix text', 'wp-auto-republish' ), __( 'Custom wording prepended to the formatted date.', 'wp-auto-republish' ), array( 'for' => 'rvp_wpar_republish_position_text' ) ); ?>
-									<input type="text" id="rvp_wpar_republish_position_text" name="wpar_plugin_settings[wpar_republish_position_text]" class="rvp-input" value="<?php echo esc_attr( $mgr->get_data( 'wpar_republish_position_text' ) ); ?>" placeholder="Originally posted on " />
+									<input type="text" id="rvp_wpar_republish_position_text" name="wpar_plugin_settings[wpar_republish_position_text]" class="rvp-input" value="<?php echo esc_attr( $mgr->get_text( 'wpar_republish_position_text' ) ); ?>" placeholder="Originally posted on " />
 								<?php $rvp_field_close(); ?>
 
 								<?php $rvp_multi_field( __( 'Target post types', 'wp-auto-republish' ), __( 'Display the date banner only on selected content types.', 'wp-auto-republish' ), 'wpar_post_types_display', $post_types, array( 'post' ), $rvp_select_post_types, 'rvp-premium-row' ); ?>
@@ -1634,9 +1634,11 @@ $rvp_locked = $premium ? '' : ' rvp-card--locked';
 							<?php
 							// Mirrors LogStore::record_event(): missing = on, a stored '0' = off
 							// (get_data() would treat '0' as empty and fall back to the default).
+							// Shown as stored wherever logging runs (also with a lapsed licence),
+							// so saving another setting does not switch it off.
 							$rvp_log_settings = get_option( 'wpar_plugin_settings', array() );
 							$rvp_logging_on   = ! is_array( $rvp_log_settings ) || ! isset( $rvp_log_settings['enable_logging'] ) || (bool) $rvp_log_settings['enable_logging'];
-							$rvp_toggle_row( 'enable_logging', __( 'Enable event logging', 'wp-auto-republish' ), __( 'Stores audit records for troubleshooting and analytics review on the Event Logs screen.', 'wp-auto-republish' ), 'rvp-row-toggle--bare rvp-premium-row', $premium && $rvp_logging_on );
+							$rvp_toggle_row( 'enable_logging', __( 'Enable event logging', 'wp-auto-republish' ), __( 'Stores audit records for troubleshooting and analytics review on the Event Logs screen.', 'wp-auto-republish' ), 'rvp-row-toggle--bare rvp-premium-row', ( $premium || class_exists( \RevivePress\Core\Premium\LogStore::class ) ) && $rvp_logging_on );
 
 							$rvp_select_field(
 								__( 'Automatic log pruning & retention', 'wp-auto-republish' ),

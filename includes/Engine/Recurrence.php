@@ -28,14 +28,23 @@ final class Recurrence {
 	/**
 	 * First run epoch of an enabled config.
 	 *
-	 * @param array $config   Normalized config.
-	 * @param int   $from_utc "Current time" as a UTC epoch.
+	 * @since 2.1.2 Added the `$occurrences` parameter.
+	 *
+	 * @param array $config      Normalized config.
+	 * @param int   $from_utc    "Current time" as a UTC epoch.
+	 * @param int   $occurrences Executed occurrence count so far; a series
+	 *                           that has reached "End after N runs" gets no
+	 *                           first run.
 	 *
 	 * @return int|null Null when the config cannot produce a run time.
 	 */
-	public static function first( array $config, $from_utc ) {
+	public static function first( array $config, $from_utc, $occurrences = 0 ) {
 		$from_utc = (int) $from_utc;
 		$mode     = isset( $config['mode'] ) ? $config['mode'] : 'disable';
+
+		if ( Config::is_recurring( $config ) && ! self::recurrence_open( $config, $occurrences ) ) {
+			return null;
+		}
 
 		switch ( $mode ) {
 			case 'after':
@@ -301,16 +310,39 @@ final class Recurrence {
 		// the shifted time.
 		$wall_time = self::normalize_time( isset( $config['at_time'] ) ? $config['at_time'] : '' );
 
-		$candidate = self::advance( $base, $from_utc, $every . ' ' . $calendar_units[ $repeats ], $wall_time );
+		$spec    = $every . ' ' . $calendar_units[ $repeats ];
+		$by_week = ( 'monthly' === $repeats && 'week' === ( isset( $config['by'] ) ? $config['by'] : '' ) );
 
-		if ( 'monthly' === $repeats && 'week' === ( isset( $config['by'] ) ? $config['by'] : '' ) ) {
-			$candidate = self::resolve_nth_weekday( $base, $candidate, $from_utc, $every, $wall_time );
-			if ( null === $candidate ) {
-				return null;
+		/*
+		 * The weekday filter and the daily window move a grid time later, so
+		 * a grid time just behind $from can still fit to a run after it.
+		 * Start a few grid steps back (a daily fit moves at most about a
+		 * week; other repeats stay on the same day) and return the first
+		 * fitted time after $from.
+		 */
+		$lookback = ( 'daily' === $repeats ) ? 8 * DAY_IN_SECONDS : DAY_IN_SECONDS;
+		$cursor   = max( $base - 1, $from_utc - $lookback );
+		$fitted   = null;
+
+		for ( $guard = 0; $guard < 64; $guard++ ) {
+			$grid = self::advance( $base, $cursor, $spec, $wall_time );
+
+			if ( $by_week ) {
+				$grid = self::resolve_nth_weekday( $base, $grid, $cursor, $every, $wall_time );
+				if ( null === $grid ) {
+					return null;
+				}
 			}
+
+			$fitted = self::fit_recurring_candidate( $config, $repeats, $grid, $from_utc );
+			if ( $fitted > $from_utc || $grid <= $cursor ) {
+				break;
+			}
+
+			$cursor = $grid;
 		}
 
-		return self::fit_recurring_candidate( $config, $repeats, $candidate, $from_utc );
+		return $fitted;
 	}
 
 	/**
@@ -335,6 +367,16 @@ final class Recurrence {
 	 */
 	private static function resolve_nth_weekday( $base, $candidate, $from, $every, $wall_time = '' ) {
 		$time_of_day = ( '' !== $wall_time ) ? $wall_time : Clock::utc_to_local( $base, 'H:i:s' );
+
+		// The previous period's anniversary is at or before $from, but its
+		// nth weekday can still lie after it (anniversary the 1st, 1st
+		// Thursday the 5th). Start one period back, never before the base
+		// month.
+		$back = self::local_datetime( $candidate );
+		$back->modify( 'first day of -' . $every . ' month' );
+		if ( $back->format( 'Y-m' ) >= Clock::utc_to_local( $base, 'Y-m' ) ) {
+			$candidate = $back->getTimestamp();
+		}
 
 		for ( $guard = 0; $guard < 120; $guard++ ) {
 			$midnight = self::nth_weekday_of_month( $base, $candidate );
@@ -363,8 +405,10 @@ final class Recurrence {
 	 *
 	 * The weekday list only filters `daily` repeats — weekly/monthly/yearly
 	 * patterns already pin the run to a specific weekday. The window moves
-	 * early candidates forward to the window start and past-end candidates
-	 * to the next day's window start (overnight windows supported).
+	 * early candidates forward to the window start; past-end candidates go
+	 * to the next day's window start (daily) or back to the same day's window
+	 * end (weekly/monthly/yearly, which must keep their date). Overnight
+	 * windows are supported.
 	 *
 	 * @param array  $config    Normalized config.
 	 * @param string $repeats   Recurrence kind.
@@ -409,10 +453,19 @@ final class Recurrence {
 				return $candidate;
 			}
 
-			// Past a same-day window's end: the window reopens tomorrow. An
-			// early-morning time, or the end → start gap of an overnight
-			// window, only needs to move to today's window start.
+			// Past a same-day window's end: a daily run moves to tomorrow's
+			// window start. Weekly/monthly/yearly runs are pinned to a date,
+			// so they move back to today's window end (its minute; Config
+			// stores the end as H:i:59) instead. An early-morning time, or
+			// the end → start gap of an overnight window, only needs to move
+			// to today's window start.
 			if ( $start <= $end && $t >= $start ) {
+				if ( 'daily' !== $repeats ) {
+					$closing = self::window_bound( $local->format( 'Y-m-d' ), substr( self::normalize_time( $raw_end ), 0, 5 ) . ':00', true );
+
+					return ( null !== $closing ) ? $closing : $candidate;
+				}
+
 				$local->modify( '+1 day' );
 			}
 
@@ -475,9 +528,8 @@ final class Recurrence {
 	/**
 	 * Advance an epoch forward until it is strictly after $from.
 	 *
-	 * Wall-clock stepping in the site timezone keeps the local time of day
-	 * stable across DST transitions. Minute/hour intervals are jumped
-	 * arithmetically so a long-stale schedule cannot spin the loop.
+	 * Day and longer steps use the site's wall clock so the local time of
+	 * day survives DST transitions. Minute/hour steps count elapsed time.
 	 *
 	 * @param int    $base Base epoch (UTC).
 	 * @param int    $from "Now" epoch (UTC).
@@ -496,29 +548,17 @@ final class Recurrence {
 			}
 
 			/*
-			 * Step on the local wall clock, counted from the base. The step
-			 * count must come from the wall-clock distance too: counting it
-			 * from the elapsed UTC seconds while PHP's modify() adds wall
-			 * time left every candidate one hour behind $from after a
-			 * spring-forward change, so next() clamped to "$from + 1 min"
-			 * and the series ran every minute from then on.
+			 * Sub-day steps count elapsed seconds from the base. Wall-clock
+			 * stepping skipped the repeated hour on a fall-back day (01:00
+			 * EDT, then 02:00 EST) and needed a search loop around the
+			 * spring-forward gap. Plain arithmetic is exact and always lands
+			 * after $from.
 			 */
-			$step      = (int) $m[1] * ( ( 0 === strpos( $m[2], 'hour' ) ) ? HOUR_IN_SECONDS : MINUTE_IN_SECONDS );
-			$step      = max( MINUTE_IN_SECONDS, $step );
-			$utc       = new \DateTimeZone( 'UTC' );
-			$base_wall = ( new \DateTime( Clock::utc_to_local( $base ), $utc ) )->getTimestamp();
-			$from_wall = ( new \DateTime( Clock::utc_to_local( $from ), $utc ) )->getTimestamp();
-			$steps     = max( 0, (int) floor( ( $from_wall - $base_wall ) / $step ) );
+			$step  = (int) $m[1] * ( ( 0 === strpos( $m[2], 'hour' ) ) ? HOUR_IN_SECONDS : MINUTE_IN_SECONDS );
+			$step  = max( MINUTE_IN_SECONDS, $step );
+			$steps = (int) floor( ( $from - $base ) / $step ) + 1;
 
-			for ( $guard = 0; $guard < 1000; $guard++, $steps++ ) {
-				$epoch = Clock::local_to_utc( gmdate( 'Y-m-d H:i:s', $base_wall + $steps * $step ) );
-
-				if ( null !== $epoch && $epoch > $from ) {
-					return $epoch;
-				}
-			}
-
-			return $from + $step;
+			return $base + $steps * $step;
 		}
 
 		if ( preg_match( '/^(\d+) (days?|weeks?|months?|years?)$/', $spec, $m ) ) {
@@ -604,6 +644,19 @@ final class Recurrence {
 
 		$dt = new \DateTime( Clock::utc_to_local( $from_utc ), wp_timezone() );
 
+		// Months/years clamp to the target month's last day, as advance()
+		// does: Jan 31 + 1 month is Feb 28, not Mar 3.
+		if ( preg_match( '/^(\d+) (months?|years?)$/', $spec, $m ) ) {
+			$day = (int) $dt->format( 'j' );
+			$dt->modify( '+' . (int) $m[1] . ' ' . rtrim( $m[2], 's' ) . 's' );
+
+			if ( (int) $dt->format( 'j' ) !== $day ) {
+				$dt->modify( 'last day of previous month' );
+			}
+
+			return $dt->getTimestamp();
+		}
+
 		try {
 			$dt->add( \DateInterval::createFromDateString( $spec ) );
 		} catch ( \Exception $e ) { // phpcs:ignore
@@ -653,16 +706,33 @@ final class Recurrence {
 	 */
 	private static function next_in_window( array $config, $base, $from, $every, $repeats ) {
 		$spec      = ( 'hourly' === $repeats ) ? $every . ' hours' : $every . ' minutes';
+		$step      = max( MINUTE_IN_SECONDS, $every * ( ( 'hourly' === $repeats ) ? HOUR_IN_SECONDS : MINUTE_IN_SECONDS ) );
 		$candidate = self::advance( $base, $from, $spec );
 		$weekdays  = self::weekdays( $config );
 		$window    = self::window( $config );
 
 		if ( null === $window ) {
-			return self::next_allowed_weekday( $weekdays, $candidate );
+			// A blocked day moves to the first grid time of the next allowed
+			// day, not to the same clock time on that day.
+			for ( $guard = 0; $guard < 400 && ! self::weekday_allowed( $weekdays, $candidate ); $guard++ ) {
+				$candidate = self::advance( $base, self::next_allowed_weekday( $weekdays, $candidate ) - 1, $spec );
+			}
+
+			return $candidate;
 		}
 
 		$start_time = self::normalize_time( $window[0] );
 		$end_time   = self::normalize_time( $window[1] );
+
+		// Overnight is decided by the configured times: on a spring-forward
+		// day both bounds of a window inside the skipped hour pin to the
+		// jump, which made ws > we and turned the window into the whole day.
+		$overnight = self::time_to_seconds( $start_time ) > self::time_to_seconds( $end_time );
+
+		// Start one grid step back: a grid time just before $from that lies
+		// before the window is pulled to the window start, which can still
+		// be after $from.
+		$candidate = self::advance( $base, $from - $step, $spec );
 
 		/*
 		 * The window is a time-of-day range, so its bounds have to be resolved
@@ -683,13 +753,22 @@ final class Recurrence {
 				return $candidate;
 			}
 
-			// Overnight window (e.g. 22:00 -> 04:00) wraps past midnight.
-			$inside = ( $ws <= $we )
-				? ( $candidate >= $ws && $candidate <= $we )
-				: ( $candidate >= $ws || $candidate <= $we );
+			// Overnight window (e.g. 22:00 -> 04:00) wraps past midnight. A
+			// same-day window whose bounds collapsed (ws > we) has no inside.
+			$inside = $overnight
+				? ( $candidate >= $ws || $candidate <= $we )
+				: ( $candidate >= $ws && $candidate <= $we );
 
-			if ( $inside && $candidate > $from && self::weekday_allowed( $weekdays, $candidate ) ) {
-				return $candidate;
+			$allowed = self::weekday_allowed( $weekdays, $candidate );
+
+			if ( $inside && $allowed ) {
+				if ( $candidate > $from ) {
+					return $candidate;
+				}
+
+				// At or behind the cursor: the next grid time after it.
+				$candidate = self::advance( $base, $from, $spec );
+				continue;
 			}
 
 			// Before today's window opens: pull forward to the opening time.
@@ -701,10 +780,19 @@ final class Recurrence {
 				continue;
 			}
 
-			// Past the window, on a blocked weekday, or already behind the
-			// cursor: try the next day's opening time.
+			// Past the window or on a blocked weekday: try the next day. An
+			// overnight window is still open from that day's midnight, so
+			// resume on the grid there; otherwise jump to its opening time.
 			$local = self::local_datetime( $candidate );
+			$local->setTime( 12, 0, 0 );
 			$local->modify( '+1 day' );
+
+			if ( $overnight ) {
+				$local->setTime( 0, 0, 0 );
+				$candidate = self::advance( $base, $local->getTimestamp() - 1, $spec );
+				continue;
+			}
+
 			self::set_local_time( $local, $window[0] );
 			$candidate = $local->getTimestamp();
 		}
@@ -750,9 +838,12 @@ final class Recurrence {
 	}
 
 	/**
-	 * Move a sub-day candidate (no window) onto an allowed weekday.
+	 * Local midnight of the first allowed weekday after a candidate's day.
 	 *
-	 * Keeps the candidate's local time of day; gives up after 400 days.
+	 * Gives up after 400 days.
+	 *
+	 * @since 2.1.2 Returns the next allowed day's midnight, not the
+	 *              candidate's time of day on it.
 	 *
 	 * @param string[] $weekdays  Allowed day keys; empty = all days.
 	 * @param int      $candidate Candidate epoch (UTC).
@@ -760,16 +851,16 @@ final class Recurrence {
 	 * @return int
 	 */
 	private static function next_allowed_weekday( array $weekdays, $candidate ) {
-		if ( self::weekday_allowed( $weekdays, $candidate ) ) {
-			return $candidate;
-		}
-
+		// Step at noon so no DST change can move the date; set midnight last.
 		$local = self::local_datetime( $candidate );
+		$local->setTime( 12, 0, 0 );
 		$local->modify( '+1 day' );
 
 		for ( $iterations = 0; $iterations < 400 && ! self::weekday_allowed( $weekdays, $local->getTimestamp() ); $iterations++ ) {
 			$local->modify( '+1 day' );
 		}
+
+		$local->setTime( 0, 0, 0 );
 
 		return $local->getTimestamp();
 	}

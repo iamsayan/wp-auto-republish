@@ -4,7 +4,7 @@
  * Plugin Name: RevivePress
  * Plugin URI: https://wprevivepress.com?utm_source=landing&utm_medium=plugin
  * Description: RevivePress, the all-in-one tool for republishing & cloning old posts and pages which push old posts to your front page, the top of archive pages, and back into RSS feeds. Ideal for sites with a large repository of evergreen content.
- * Version: 2.1.1
+ * Version: 2.1.2
  * Requires at least: 5.3
  * Requires PHP: 7.4
  * Author: Sayan Datta
@@ -64,7 +64,7 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		 *
 		 * @var string
 		 */
-		public $version = '2.1.1';
+		public $version = '2.1.2';
 
 		/**
 		 * Minimum version of WordPress required to run RevivePress.

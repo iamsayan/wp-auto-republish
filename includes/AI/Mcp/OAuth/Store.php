@@ -732,6 +732,40 @@ final class Store {
 		);
 	}
 
+	/**
+	 * Make room for a new client when the cap is reached: delete the oldest
+	 * client nobody ever authorized (no approval, never used, and no code
+	 * or token outstanding, so a sign-in in progress is not cut off).
+	 * Clients that were authorized are never evicted.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @return bool Whether a client was removed.
+	 */
+	public static function evict_unauthorized_client() {
+		global $wpdb;
+
+		if ( ! self::table_ready() ) {
+			return false;
+		}
+
+		$client_id = (string) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT c.client_id FROM ' . self::table() . ' c WHERE c.kind = %s AND c.user_id = 0 AND c.last_used = 0 AND c.created_at < %d AND NOT EXISTS ( SELECT 1 FROM ' . self::table() . ' t WHERE t.client_id = c.client_id AND t.kind <> %s ) ORDER BY c.created_at ASC, c.id ASC LIMIT 1', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				'client',
+				// Leave a recent registration alone: its user may be on the consent screen.
+				\time() - 15 * MINUTE_IN_SECONDS,
+				'client'
+			)
+		);
+
+		if ( '' === $client_id ) {
+			return false;
+		}
+
+		return self::revoke_client( $client_id );
+	}
+
 	/* ------------------------------------------------------------------ *
 	 * Internals
 	 * ------------------------------------------------------------------ */
