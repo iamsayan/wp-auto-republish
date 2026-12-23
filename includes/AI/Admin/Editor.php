@@ -220,7 +220,7 @@ final class Editor {
             return;
         }
         if ( '' !== (string) $post->post_password ) {
-            echo '<p class="rvp-ai__muted">' . \esc_html__( 'AI writing is not available for password-protected posts.', 'wp-auto-republish' ) . '</p>';
+            $this->empty_state( 'lock', \__( 'Not available for this post', 'wp-auto-republish' ), \__( 'AI writing is not available for password-protected posts.', 'wp-auto-republish' ) );
             return;
         }
         $tones = $this->script_data( $post, 'ready', false )['tones'];
@@ -355,7 +355,7 @@ final class Editor {
     }
 
     /**
-     * The muted "connect a provider" notice (administrators only).
+     * The "connect a provider" notice (administrators only).
      *
      * @return void
      */
@@ -364,13 +364,59 @@ final class Editor {
         if ( '' === $url ) {
             return;
         }
-        echo '<p class="rvp-ai__muted">';
-        \printf( 
-            /* translators: %s: link to Settings → Connectors. */
-            \esc_html__( 'Connect an AI provider in %s.', 'wp-auto-republish' ),
-            '<a href="' . \esc_url( $url ) . '">' . \esc_html__( 'Settings → Connectors', 'wp-auto-republish' ) . '</a>'
-         );
-        echo '</p>';
+        $this->empty_state(
+            'admin-plugins',
+            \__( 'Connect an AI provider', 'wp-auto-republish' ),
+            \__( 'Title ideas and update notes are written by the AI provider connected to your site.', 'wp-auto-republish' ),
+            $url
+        );
+    }
+
+    /**
+     * A tab of the box with nothing to do yet: icon, heading, text and an
+     * optional button to Settings → Connectors.
+     *
+     * @since 2.1.3
+     *
+     * @param string $icon  Dashicon name.
+     * @param string $title Heading.
+     * @param string $text  Text.
+     * @param string $url   Connectors screen, or ''.
+     *
+     * @return void
+     */
+    private function empty_state(
+        $icon,
+        $title,
+        $text,
+        $url = ''
+    ) {
+        ?>
+		<div class="rvp-metabox">
+			<div class="rvp-editor-box__empty">
+				<span class="rvp-editor-box__empty-icon" aria-hidden="true"><span class="dashicons dashicons-<?php 
+        echo \esc_attr( $icon );
+        ?>"></span></span>
+				<h3><?php 
+        echo \esc_html( $title );
+        ?></h3>
+				<p><?php 
+        echo \esc_html( $text );
+        ?></p>
+				<?php 
+        if ( '' !== $url ) {
+            ?>
+					<a class="button rvp-btn" href="<?php 
+            echo \esc_url( $url );
+            ?>"><?php 
+            \esc_html_e( 'Settings → Connectors', 'wp-auto-republish' );
+            ?></a>
+				<?php 
+        }
+        ?>
+			</div>
+		</div>
+		<?php 
     }
 
     /**

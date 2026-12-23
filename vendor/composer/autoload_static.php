@@ -8,8 +8,8 @@ class ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
-        '6116bb3c2e739c8baa180dc51ba4c9fe' => __DIR__ . '/..' . '/woocommerce/action-scheduler/action-scheduler.php',
-        '1a19a63a1a4b80ac8fcb008711e9450e' => __DIR__ . '/../..' . '/functions.php',
+        'faa42b95fb3ef212a00fa38fe4bb5709' => __DIR__ . '/..' . '/woocommerce/action-scheduler/action-scheduler.php',
+        '3fe4df76433acc81e903a350d7ef0f17' => __DIR__ . '/../..' . '/functions.php',
     );
 
     public static $prefixLengthsPsr4 = array (
@@ -136,6 +136,8 @@ class ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b
         'RevivePress\\Pages\\HealthBadge' => __DIR__ . '/../..' . '/includes/Pages/HealthBadge.php',
         'RevivePress\\Pages\\Overlap' => __DIR__ . '/../..' . '/includes/Pages/Overlap.php',
         'RevivePress\\Pages\\ResultsTeaser' => __DIR__ . '/../..' . '/includes/Pages/ResultsTeaser.php',
+        'RevivePress\\Pages\\Tasks\\Store' => __DIR__ . '/../..' . '/includes/Pages/Tasks/Store.php',
+        'RevivePress\\Pages\\Tasks\\View' => __DIR__ . '/../..' . '/includes/Pages/Tasks/View.php',
         'RevivePress\\Tools\\Database' => __DIR__ . '/../..' . '/includes/Tools/Database.php',
         'RevivePress\\Tools\\SettingsLayout' => __DIR__ . '/../..' . '/includes/Tools/SettingsLayout.php',
         'RevivePress\\Tools\\Updates' => __DIR__ . '/../..' . '/includes/Tools/Updates.php',

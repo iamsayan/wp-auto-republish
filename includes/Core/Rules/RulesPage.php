@@ -74,7 +74,8 @@ class RulesPage {
      * @return void
      */
     public function register() {
-        $this->capability = $this->do_filter( 'manage_options_capability', 'manage_options' );
+        // On init, not now: the theme, which may filter it, loads later.
+        $this->action( 'init', 'set_capability', 1 );
         // Priority 9: the top-level menu must exist before any submenu
         // (Settings, Scheduled Tasks, Tags, Logs) attaches to it.
         $this->action( 'admin_menu', 'add_page', 9 );
@@ -82,6 +83,17 @@ class RulesPage {
         $this->action( 'admin_body_class', 'body_class' );
         $this->ajax( 'rule_toggle', 'ajax_toggle' );
         $this->ajax( 'rule_save', 'ajax_save' );
+    }
+
+    /**
+     * Read the filterable capability of this screen.
+     *
+     * @since 2.1.3
+     *
+     * @return void
+     */
+    public function set_capability() {
+        $this->capability = $this->do_filter( 'manage_options_capability', 'manage_options' );
     }
 
     /**
@@ -212,6 +224,11 @@ class RulesPage {
         if ( 'toplevel_page_revivepress' !== (string) $hook_suffix ) {
             return;
         }
+        // The Freemius activation screen has the same hook suffix, and none of
+        // the shared assets (Base\Enqueue skips it too).
+        if ( revivepress_fs()->is_activation_mode() && revivepress_fs()->is_activation_page() ) {
+            return;
+        }
         // File-mtime cache buster so JS fixes reach browsers immediately.
         $js_ver = (string) @filemtime( REVIVEPRESS_PATH . 'assets/js/rules-page.min.js' );
         // phpcs:ignore WordPress.PHP.NoSilencedErrors
@@ -277,6 +294,8 @@ class RulesPage {
                 'save_rule'           => \__( 'Save Rule', 'wp-auto-republish' ),
                 'duplicate_rule'      => \__( 'Duplicate', 'wp-auto-republish' ),
                 'delete_rule'         => \__( 'Delete', 'wp-auto-republish' ),
+                'run_now_title'       => \__( 'Republish now?', 'wp-auto-republish' ),
+                'run_now'             => \__( 'Republish now', 'wp-auto-republish' ),
                 'start_date_required' => \__( 'Pick a start date for this schedule.', 'wp-auto-republish' ),
                 'past_start_date'     => \__( 'Start date and time cannot be in the past.', 'wp-auto-republish' ),
                 'on_date_required'    => \__( 'Pick a date for this schedule.', 'wp-auto-republish' ),
@@ -287,6 +306,8 @@ class RulesPage {
                 'import_wrong_format' => \__( 'That file is not a RevivePress rule export.', 'wp-auto-republish' ),
                 'import_unreadable'   => \__( 'That file could not be read.', 'wp-auto-republish' ),
                 'import_untitled'     => \__( 'Imported rule', 'wp-auto-republish' ),
+                'age_range'           => \__( 'The maximum post age must be more than the minimum age, or no post can match.', 'wp-auto-republish' ),
+                'age_before'          => \__( 'The “Exclude published before” date is too recent for the minimum post age, so no post can match.', 'wp-auto-republish' ),
                 'past_end_date'       => \__( 'End date cannot be in the past.', 'wp-auto-republish' ),
                 'nav_off'             => \__( 'Off', 'wp-auto-republish' ),
                 'nav_no_types'        => \__( 'No post types', 'wp-auto-republish' ),
@@ -321,13 +342,33 @@ class RulesPage {
             if ( \wp_verify_nonce( $nonce, 'rvp_rule_save' ) ) {
                 $this->save();
             }
-            return;
+            $this->redirect( array(
+                'error' => 'expired',
+            ) );
         }
         if ( 'import' === $action ) {
             if ( \wp_verify_nonce( $nonce, 'rvp_rule_import' ) ) {
                 $this->import();
             }
-            return;
+            $this->redirect( array(
+                'error' => 'expired',
+            ) );
+        }
+        if ( 'use_template' === $action ) {
+            if ( \wp_verify_nonce( $nonce, 'rvp_rule_use_template' ) ) {
+                $this->use_template();
+            }
+            $this->redirect( array(
+                'error' => 'expired',
+            ) );
+        }
+        if ( 'run_now' === $action ) {
+            if ( \wp_verify_nonce( $nonce, 'rvp_rule_run_now' ) ) {
+                $this->run_now();
+            }
+            $this->redirect( array(
+                'error' => 'expired',
+            ) );
         }
         $one_shot = in_array( $action, array(
             'toggle',
@@ -348,8 +389,13 @@ class RulesPage {
         if ( !$one_shot ) {
             return;
         }
-        if ( !$rule_id || !\wp_verify_nonce( $nonce, 'rvp_rule_' . $action . '_' . $rule_id ) ) {
+        if ( !$rule_id ) {
             return;
+        }
+        if ( !\wp_verify_nonce( $nonce, 'rvp_rule_' . $action . '_' . $rule_id ) ) {
+            $this->redirect( array(
+                'error' => 'expired',
+            ) );
         }
         $this->{$action}( $rule_id );
         if ( 'toggle' === $action ) {
@@ -361,6 +407,350 @@ class RulesPage {
     }
 
     /**
+     * The message after "Republish now": which post goes out, and when.
+     *
+     * @since 2.1.3
+     *
+     * @param int $count Posts the run queued.
+     * @param int $first First queued post ID.
+     * @param int $until Latest queued run time (UTC timestamp).
+     * @param int $rule_id Rule that ran, for the reason it picked no post.
+     *
+     * @return string
+     */
+    private static function ran_message(
+        $count,
+        $first,
+        $until,
+        $rule_id = 0
+    ) {
+        if ( $count < 1 ) {
+            $rule = ( $rule_id ? RuleStore::get( $rule_id ) : null );
+            $reason = ( $rule ? RuleEngine::empty_reason( $rule ) : '' );
+            if ( '' !== $reason ) {
+                /* translators: %s: why no post was picked, e.g. "No post is older than 6 months yet." */
+                return \sprintf( \__( 'The rule ran, but nothing was republished. %s', 'wp-auto-republish' ), self::empty_reason_text( $reason, RuleStore::decode_config( $rule ) ) );
+            }
+            return \__( 'The rule ran, but no post matches it yet, so nothing was republished.', 'wp-auto-republish' );
+        }
+        $what = self::quoted_posts( $first, $count );
+        // The rule's random delay can spread the posts over the next hours.
+        if ( $until > Clock::now() + 2 * MINUTE_IN_SECONDS ) {
+            /* translators: 1: quoted post title, e.g. “Old post” or “Old post” and 2 more posts; 2: date and time. */
+            return \sprintf( \__( 'Republishing %1$s. With this rule\'s random delay, it can take until %2$s.', 'wp-auto-republish' ), $what, Clock::utc_to_local( $until, \get_option( 'date_format' ) . ' @ ' . \get_option( 'time_format' ) ) );
+        }
+        /* translators: %s: quoted post title, e.g. “Old post” or “Old post” and 2 more posts. */
+        return \sprintf( \__( 'Republishing %s now. The new date shows within a minute or two.', 'wp-auto-republish' ), $what );
+    }
+
+    /**
+     * “Title”, or “Title” and N more posts.
+     *
+     * @since 2.1.3
+     *
+     * @param int $post_id First post ID.
+     * @param int $count   Number of posts.
+     *
+     * @return string Plain text.
+     */
+    private static function quoted_posts( $post_id, $count ) {
+        $title = ( $post_id ? \wp_strip_all_tags( \get_the_title( $post_id ) ) : '' );
+        $title = ( '' === $title ? \__( '(no title)', 'wp-auto-republish' ) : $title );
+        if ( $count > 1 ) {
+            /* translators: 1: post title, 2: number of other posts. */
+            return \sprintf( \_n(
+                '“%1$s” and %2$d more post',
+                '“%1$s” and %2$d more posts',
+                $count - 1,
+                'wp-auto-republish'
+            ), $title, $count - 1 );
+        }
+        /* translators: %s: post title. */
+        return \sprintf( \__( '“%s”', 'wp-auto-republish' ), $title );
+    }
+
+    /**
+     * After a rule is turned on from a ready-made template: a panel (not a
+     * toast, which closes by itself) with its first run, the post it picks
+     * next and a button to republish that post right away.
+     *
+     * @since 2.1.3
+     *
+     * @return void
+     */
+    private static function render_started_panel() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+        $rule = ( isset( $_GET['started'] ) ? RuleStore::get( (int) $_GET['started'] ) : null );
+        if ( !$rule ) {
+            return;
+        }
+        $rule_id = (int) $rule['rule_id'];
+        $config = RuleStore::sanitize_config( RuleStore::decode_config( $rule ) );
+        $count = ( isset( $config['number_posts'] ) ? (int) $config['number_posts'] : 1 );
+        $next = self::next_run_label( $rule_id );
+        try {
+            $picks = \RevivePress\AI\Abilities\Helpers::select_posts( $config, \max( 1, \min( 3, $count ) ), $rule_id );
+        } catch ( \Throwable $e ) {
+            $picks = array();
+        }
+        $lines = array();
+        if ( '' !== $next ) {
+            /* translators: %s: date and time. */
+            $lines[] = \sprintf( \__( 'First republish: %s.', 'wp-auto-republish' ), $next );
+        }
+        if ( $picks ) {
+            $what = self::quoted_posts( $picks[0], \count( $picks ) );
+            if ( 'rand' === $config['orderby'] ) {
+                /* translators: %s: quoted post title, e.g. “Old post” or “Old post” and 2 more posts. */
+                $lines[] = \sprintf( \__( 'It picks at random, for example %s.', 'wp-auto-republish' ), $what );
+            } else {
+                /* translators: %s: quoted post title, e.g. “Old post” or “Old post” and 2 more posts. */
+                $lines[] = \sprintf( \__( 'Next up: %s.', 'wp-auto-republish' ), $what );
+            }
+        } else {
+            $lines[] = \__( 'No post matches it yet, so it waits until one does.', 'wp-auto-republish' );
+        }
+        ?>
+		<div class="rvp-notice rvp-notice--success rvp-started" role="status">
+			<strong>
+				<?php 
+        /* translators: %s: rule name. */
+        echo \esc_html( \sprintf( \__( '“%s” is on', 'wp-auto-republish' ), $rule['name'] ) );
+        ?>
+			</strong>
+			<p><?php 
+        echo \esc_html( \implode( ' ', $lines ) );
+        ?></p>
+			<div class="rvp-started__actions">
+				<?php 
+        if ( $picks ) {
+            ?>
+					<form method="post" action="<?php 
+            echo \esc_url( \admin_url( 'admin.php?page=revivepress' ) );
+            ?>">
+						<?php 
+            \wp_nonce_field( 'rvp_rule_run_now' );
+            ?>
+						<input type="hidden" name="rvp_action" value="run_now" />
+						<input type="hidden" name="rule_id" value="<?php 
+            echo \esc_attr( (string) $rule_id );
+            ?>" />
+						<button type="submit" class="button button-primary rvp-btn rvp-btn--primary"><span class="dashicons dashicons-update"></span><?php 
+            \esc_html_e( 'Republish now', 'wp-auto-republish' );
+            ?></button>
+					</form>
+				<?php 
+        }
+        ?>
+				<a class="button rvp-btn" href="<?php 
+        echo \esc_url( \admin_url( 'admin.php?page=revivepress&rule=' . $rule_id ) );
+        ?>"><?php 
+        \esc_html_e( 'Review or change it', 'wp-auto-republish' );
+        ?></a>
+			</div>
+		</div>
+		<?php 
+    }
+
+    /**
+     * Warn when RevivePress background tasks are still waiting well after
+     * their due time: WP-Cron is not running them, so republishing is late
+     * (a quiet site) or never happens (WP-Cron off with no server cron).
+     *
+     * @since 2.1.3
+     *
+     * @return void
+     */
+    private static function render_queue_warning() {
+        $late = \RevivePress\Engine\Scheduler::late_tasks( HOUR_IN_SECONDS, 20 );
+        if ( $late < 1 ) {
+            return;
+        }
+        $count = ( $late >= 20 ? \__( '20 or more', 'wp-auto-republish' ) : \number_format_i18n( $late ) );
+        $text = \sprintf( 
+            /* translators: %s: number of tasks, e.g. "3" or "20 or more". */
+            \_n(
+                '%s background task is more than an hour overdue.',
+                '%s background tasks are more than an hour overdue.',
+                \min( $late, 20 ),
+                'wp-auto-republish'
+            ),
+            $count
+         ) . ' ';
+        if ( \defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+            $text .= \__( 'WP-Cron is turned off on this site (DISABLE_WP_CRON), and nothing else is running it. Ask your host to set up a server cron job that requests wp-cron.php every 5 minutes.', 'wp-auto-republish' );
+        } else {
+            $text .= \__( 'WordPress runs them only when someone visits your site, so on a quiet site republishing waits for the next visit. A server cron job that requests wp-cron.php every 5 minutes keeps it on time.', 'wp-auto-republish' );
+        }
+        ?>
+		<div class="rvp-notice rvp-notice--warning" role="alert">
+			<strong><?php 
+        \esc_html_e( 'Scheduled republishing is running late', 'wp-auto-republish' );
+        ?></strong>
+			<p>
+				<?php 
+        echo \esc_html( $text );
+        ?>
+				<a href="<?php 
+        echo \esc_url( \RevivePress\Helpers\Docs::url( 'help/troubleshooting/#4-is-the-background-queue-running' ) );
+        ?>" target="_blank" rel="noopener noreferrer"><?php 
+        \esc_html_e( 'How to fix it', 'wp-auto-republish' );
+        ?></a>
+			</p>
+		</div>
+		<?php 
+    }
+
+    /**
+     * The "which post would it pick" line of a ready-made rule card, run
+     * through the engine's own Selector, so it matches a real run. Random
+     * rules show an example; a template that matches nothing says so.
+     *
+     * @since 2.1.3
+     *
+     * @param string $key Template key.
+     *
+     * @return string Escaped HTML, empty when the template is unknown.
+     */
+    private static function template_pick_line( $key ) {
+        $template = RuleTemplates::get( $key );
+        if ( !$template ) {
+            return '';
+        }
+        $config = $template['config'];
+        $count = ( isset( $config['number_posts'] ) ? (int) $config['number_posts'] : 1 );
+        // Kept for a few minutes: on a site with many thousands of posts each
+        // of these queries can take a second, and there is one per card.
+        $cache = \get_transient( 'rvp_template_picks' );
+        $cache = ( \is_array( $cache ) ? $cache : array() );
+        if ( isset( $cache[$key] ) ) {
+            $picks = (array) $cache[$key];
+        } else {
+            try {
+                $picks = \RevivePress\AI\Abilities\Helpers::select_posts( $config, \max( 1, \min( 3, $count ) ) );
+            } catch ( \Throwable $e ) {
+                return '';
+            }
+            // "Nothing yet" is quick to find and must not outlast a new post.
+            if ( !empty( $picks ) ) {
+                $cache[$key] = \array_map( 'intval', $picks );
+                \set_transient( 'rvp_template_picks', $cache, 5 * MINUTE_IN_SECONDS );
+            }
+        }
+        if ( empty( $picks ) ) {
+            return '<span class="rvp-quickstart__pick rvp-quickstart__pick--none"><span class="dashicons dashicons-info-outline" aria-hidden="true"></span><span>' . \esc_html__( 'No matching posts yet', 'wp-auto-republish' ) . '</span></span>';
+        }
+        $title = \wp_strip_all_tags( \get_the_title( $picks[0] ) );
+        if ( '' === $title ) {
+            $title = \__( '(no title)', 'wp-auto-republish' );
+        }
+        $more = \count( $picks ) - 1;
+        if ( $more > 0 ) {
+            /* translators: 1: post title, 2: number of other posts. */
+            $title = \sprintf( \_n(
+                '%1$s and %2$d more',
+                '%1$s and %2$d more',
+                $more,
+                'wp-auto-republish'
+            ), $title, $more );
+        }
+        if ( 'rand' === $config['orderby'] ) {
+            /* translators: %s: post title, e.g. "How to grow tomatoes". */
+            $label = \__( 'For example: %s', 'wp-auto-republish' );
+        } else {
+            /* translators: %s: next post title, or next republish date and time. */
+            $label = \__( 'Next: %s', 'wp-auto-republish' );
+        }
+        return '<span class="rvp-quickstart__pick"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span><span class="truncate">' . \esc_html( \sprintf( $label, $title ) ) . '</span></span>';
+    }
+
+    /**
+     * Create an enabled rule from a template in one click (the empty
+     * Rules screen), then return to the list, which names its first run.
+     *
+     * The template goes through the same sanitizer and rule limit as a rule
+     * saved in the builder.
+     *
+     * @since 2.1.3
+     *
+     * @return void
+     */
+    private function use_template() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in handle_actions().
+        $key = ( isset( $_POST['template'] ) ? \sanitize_key( \wp_unslash( $_POST['template'] ) ) : '' );
+        $template = RuleTemplates::get( $key );
+        if ( !$template ) {
+            $this->redirect( array(
+                'error' => 'template',
+            ) );
+        }
+        if ( !RuleStore::can_create_rules() ) {
+            $this->redirect( array(
+                'error' => 'limit',
+            ) );
+        }
+        $rule_id = RuleStore::create( $template['name'], $template['config'], true );
+        if ( !$rule_id ) {
+            $this->redirect( array(
+                'error' => 'template',
+            ) );
+        }
+        if ( Config::is_enabled( $template['config']['schedule'] ) ) {
+            ( new Manager() )->enable(
+                'rule',
+                $rule_id,
+                $template['config']['schedule'],
+                'rule'
+            );
+        }
+        $this->redirect( array(
+            'started' => $rule_id,
+        ) );
+    }
+
+    /**
+     * Run an enabled rule once, right now ("Republish now" after a rule is
+     * turned on), through the same engine path as a scheduled run: the
+     * daily limit, the run count and the next scheduled run all apply.
+     *
+     * @since 2.1.3
+     *
+     * @return void
+     */
+    private function run_now() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in handle_actions().
+        $rule_id = ( isset( $_POST['rule_id'] ) ? \absint( \wp_unslash( $_POST['rule_id'] ) ) : 0 );
+        $rule = ( $rule_id ? RuleStore::get( $rule_id ) : null );
+        if ( !$rule ) {
+            $this->redirect( array(
+                'error' => 'missing',
+            ) );
+        }
+        if ( 1 !== (int) $rule['enabled'] ) {
+            $this->redirect( array(
+                'error' => 'run_off',
+            ) );
+        }
+        $result = RuleEngine::run_now( $rule_id );
+        if ( !$result['ran'] ) {
+            $this->redirect( array(
+                'error' => ( 'running' === $result['reason'] ? 'run_busy' : 'run_skipped' ),
+            ) );
+        }
+        $first = ( $result['queued'] ? $result['queued'][0] : null );
+        $last = 0;
+        foreach ( $result['queued'] as $row ) {
+            $last = \max( $last, (int) $row['run_at_gmt'] );
+        }
+        $this->redirect( array(
+            'ran'   => $rule_id,
+            'posts' => \count( $result['queued'] ),
+            'first' => ( $first ? (int) $first['object_id'] : 0 ),
+            'until' => $last,
+        ) );
+    }
+
+    /**
      * Create or update a rule from the builder form (non-JS path).
      *
      * @return void
@@ -369,9 +759,11 @@ class RulesPage {
         list( $raw, $rule_id ) = $this->posted_rule();
         $result = $this->persist( $raw, $rule_id );
         if ( $result['ok'] ) {
-            $this->redirect( array(
+            $this->redirect( ( $result['enabled'] && !$result['scheduled'] ? array(
+                'error' => 'no_run',
+            ) : array(
                 'saved' => 1,
-            ) );
+            ) ) );
         }
         // Send the user back to the editor they came from: the existing rule,
         // or a blank builder when a new rule was rejected for its name.
@@ -410,11 +802,32 @@ class RulesPage {
             'name'          => ( $rule ? (string) $rule['name'] : '' ),
             'enabled'       => ( $rule ? (bool) $rule['enabled'] : false ),
             'next_run'      => self::next_run_label( $rule_id ),
-            'message'       => ( $result['created'] ? \__( 'Rule created and scheduled.', 'wp-auto-republish' ) : \__( 'Rule saved and scheduled.', 'wp-auto-republish' ) ),
+            'message'       => self::saved_message( $result ),
+            'planned'       => !$result['enabled'] || $result['scheduled'],
             'duplicate_url' => ( RuleStore::can_create_rules() ? self::action_url( 'duplicate', $rule_id ) : \admin_url( 'admin.php?page=revivepress&add=1' ) ),
             'delete_url'    => self::action_url( 'delete', $rule_id ),
             'edit_url'      => \admin_url( 'admin.php?page=revivepress&rule=' . $rule_id ),
         ) );
+    }
+
+    /**
+     * The message after saving a rule. Says so when no run is planned, so a
+     * rule that does nothing is never reported as scheduled.
+     *
+     * @since 2.1.3
+     *
+     * @param array $result Result of persist().
+     *
+     * @return string
+     */
+    private static function saved_message( array $result ) {
+        if ( !$result['enabled'] ) {
+            return ( $result['created'] ? \__( 'Rule created, but it is turned off. Turn it on to start republishing.', 'wp-auto-republish' ) : \__( 'Rule saved. It is turned off, so it does not run.', 'wp-auto-republish' ) );
+        }
+        if ( !$result['scheduled'] ) {
+            return \__( 'Rule saved, but no run is planned: its schedule has no date left. Pick a later date.', 'wp-auto-republish' );
+        }
+        return ( $result['created'] ? \__( 'Rule created and scheduled.', 'wp-auto-republish' ) : \__( 'Rule saved and scheduled.', 'wp-auto-republish' ) );
     }
 
     /**
@@ -431,8 +844,9 @@ class RulesPage {
      *     @type int    $rule_id    Stored (or attempted) rule ID.
      *     @type bool   $created    Whether a new rule was created.
      *     @type bool   $enabled    Requested enabled state.
+     *     @type bool   $scheduled  Whether a run is planned (success only).
      *     @type string $error      Message on failure.
-     *     @type string $error_code name|limit on failure.
+     *     @type string $error_code name|limit|store on failure.
      * }
      */
     private function persist( array $raw, $rule_id ) {
@@ -476,11 +890,16 @@ class RulesPage {
             }
             $rule_id = RuleStore::create( $name, $config, $enabled );
             $created = true;
+            if ( !$rule_id ) {
+                return $fail( 'store', \__( 'The rule could not be saved to the database. Please try again.', 'wp-auto-republish' ), 0 );
+            }
         }
         // Re-arm the rule's durable schedule.
         $manager = new Manager();
+        $scheduled = false;
         if ( $enabled && Config::is_enabled( $config['schedule'] ) ) {
-            $manager->enable(
+            // Null when the schedule has no run left, such as only past dates.
+            $scheduled = (bool) $manager->enable(
                 'rule',
                 $rule_id,
                 $config['schedule'],
@@ -490,10 +909,11 @@ class RulesPage {
             $manager->disable( 'rule', $rule_id );
         }
         return array(
-            'ok'      => true,
-            'rule_id' => (int) $rule_id,
-            'created' => $created,
-            'enabled' => $enabled,
+            'ok'        => true,
+            'rule_id'   => (int) $rule_id,
+            'created'   => $created,
+            'enabled'   => $enabled,
+            'scheduled' => $scheduled,
         );
     }
 
@@ -654,10 +1074,17 @@ class RulesPage {
         }
         $this->toggle( $rule_id );
         $rule = RuleStore::get( $rule_id );
+        $row = ScheduleStore::row( 'rule', $rule_id );
+        $planned = $row && \in_array( $row['state'], array(ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING), true );
+        $message = \__( 'Rule disabled.', 'wp-auto-republish' );
+        if ( $rule['enabled'] ) {
+            $message = ( $planned ? \__( 'Rule enabled.', 'wp-auto-republish' ) : \__( 'Rule enabled, but no run is planned: its schedule has no date left. Pick a later date.', 'wp-auto-republish' ) );
+        }
         $this->success( array(
             'enabled'  => (bool) $rule['enabled'],
             'next_run' => self::next_run_label( $rule_id ),
-            'message'  => ( $rule['enabled'] ? \__( 'Rule enabled.', 'wp-auto-republish' ) : \__( 'Rule disabled.', 'wp-auto-republish' ) ),
+            'message'  => $message,
+            'planned'  => !$rule['enabled'] || $planned,
         ) );
     }
 
@@ -1308,22 +1735,70 @@ class RulesPage {
 
 			<div class="flex flex-col gap-3">
 				<?php 
+        self::render_queue_warning();
+        ?>
+				<?php 
+        self::render_started_panel();
+        ?>
+				<?php 
         if ( empty( $rules ) ) {
             ?>
-					<div class="rvp-empty">
+					<?php 
+            // First run: one click turns on a ready-made rule.
+            ?>
+					<div class="rvp-empty rvp-quickstart">
 						<span class="rvp-empty__icon" aria-hidden="true"><span class="dashicons dashicons-backup"></span></span>
 						<h2><?php 
-            \esc_html_e( 'No republish rules yet', 'wp-auto-republish' );
+            \esc_html_e( 'Start republishing in one click', 'wp-auto-republish' );
             ?></h2>
 						<p><?php 
-            \esc_html_e( 'Rules republish a rolling set of posts on a schedule you define — perfect for evergreen content. Start from scratch, or import a rule exported from another site.', 'wp-auto-republish' );
+            \esc_html_e( 'Pick a schedule below and it starts right away. You can change everything later.', 'wp-auto-republish' );
             ?></p>
+						<div class="rvp-quickstart__list">
+							<?php 
+            foreach ( RuleTemplates::all() as $key => $tpl ) {
+                ?>
+								<form method="post" action="<?php 
+                echo \esc_url( \admin_url( 'admin.php?page=revivepress' ) );
+                ?>">
+									<?php 
+                \wp_nonce_field( 'rvp_rule_use_template' );
+                ?>
+									<input type="hidden" name="rvp_action" value="use_template" />
+									<input type="hidden" name="template" value="<?php 
+                echo \esc_attr( (string) $key );
+                ?>" />
+									<button type="submit" class="rvp-start__template rvp-quickstart__item">
+										<span class="rvp-start__template-icon" aria-hidden="true"><span class="dashicons dashicons-<?php 
+                echo \esc_attr( ( isset( $tpl['icon'] ) ? $tpl['icon'] : 'backup' ) );
+                ?>"></span></span>
+										<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+											<strong><?php 
+                echo \esc_html( ( isset( $tpl['title'] ) ? $tpl['title'] : $key ) );
+                ?></strong>
+											<span><?php 
+                echo \esc_html( ( isset( $tpl['desc'] ) ? $tpl['desc'] : '' ) );
+                ?></span>
+											<?php 
+                echo self::template_pick_line( (string) $key );
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in template_pick_line().
+                ?>
+										</span>
+										<span class="rvp-quickstart__cta"><?php 
+                \esc_html_e( 'Turn on', 'wp-auto-republish' );
+                ?></span>
+									</button>
+								</form>
+							<?php 
+            }
+            ?>
+						</div>
 						<div class="rvp-empty__actions">
 							<a href="<?php 
             echo \esc_url( $add_url );
-            ?>" class="button button-primary rvp-btn rvp-btn--primary">
-								<span class="dashicons dashicons-plus-alt2"></span><?php 
-            \esc_html_e( 'Create your first rule', 'wp-auto-republish' );
+            ?>" class="button rvp-btn">
+								<span class="dashicons dashicons-admin-generic"></span><?php 
+            \esc_html_e( 'Build your own rule', 'wp-auto-republish' );
             ?>
 							</a>
 							<button type="button" class="button rvp-btn rvp-rule-import-trigger">
@@ -1396,7 +1871,7 @@ class RulesPage {
 									<span class="rvp-rule-card__tag">
 										<span class="dashicons dashicons-clock"></span>
 										<?php 
-                echo \esc_html( self::schedule_summary( ( isset( $config['schedule'] ) && is_array( $config['schedule'] ) ? $config['schedule'] : array() ) ) );
+                echo \esc_html( self::card_schedule_label( RuleStore::schedule_from_config( $config ) ) );
                 ?>
 									</span>
 									<?php 
@@ -1418,6 +1893,24 @@ class RulesPage {
                 }
                 ?>
 								</div>
+								<p class="rvp-rule-card__summary"><?php 
+                echo \esc_html( self::card_summary( $config ) );
+                ?></p>
+								<?php 
+                $empty_reason = RuleEngine::empty_reason( $rule );
+                ?>
+								<?php 
+                if ( '' !== $empty_reason ) {
+                    ?>
+									<p class="rvp-rule-card__empty">
+										<span class="dashicons dashicons-warning" aria-hidden="true"></span>
+										<span><?php 
+                    echo \esc_html( \__( 'Last run republished nothing.', 'wp-auto-republish' ) . ' ' . self::empty_reason_text( $empty_reason, $config ) );
+                    ?></span>
+									</p>
+								<?php 
+                }
+                ?>
 							</div>
 
 							<div class="rvp-rule-card__meta">
@@ -1474,6 +1967,38 @@ class RulesPage {
 							</div>
 
 							<div class="rvp-rule-card__actions">
+								<?php 
+                if ( 1 === (int) $rule['enabled'] ) {
+                    ?>
+									<form method="post" action="<?php 
+                    echo \esc_url( \admin_url( 'admin.php?page=revivepress' ) );
+                    ?>" data-rvp-run-confirm="<?php 
+                    echo \esc_attr( sprintf( 
+                        /* translators: %s: rule name. */
+                        \__( '“%s” runs once right now and republishes the posts it picks, as a scheduled run would. Its scheduled runs carry on as planned.', 'wp-auto-republish' ),
+                        $rule['name']
+                     ) );
+                    ?>">
+										<?php 
+                    \wp_nonce_field( 'rvp_rule_run_now', '_wpnonce', false );
+                    ?>
+										<input type="hidden" name="rvp_action" value="run_now" />
+										<input type="hidden" name="rule_id" value="<?php 
+                    echo \esc_attr( (string) $rule_id );
+                    ?>" />
+										<button type="submit" class="button rvp-btn rvp-btn--icon" title="<?php 
+                    \esc_attr_e( 'Republish now', 'wp-auto-republish' );
+                    ?>" aria-label="<?php 
+                    echo \esc_attr( sprintf( 
+                        /* translators: %s: rule name. */
+                        \__( 'Republish now with “%s”', 'wp-auto-republish' ),
+                        $rule['name']
+                     ) );
+                    ?>"><span class="dashicons dashicons-controls-play"></span></button>
+									</form>
+								<?php 
+                }
+                ?>
 								<a class="button rvp-btn" href="<?php 
                 echo \esc_url( $edit_url );
                 ?>"><?php 
@@ -1532,6 +2057,203 @@ class RulesPage {
         ?></p>
 		</div>
 		<?php 
+    }
+
+    /**
+     * A rule card's schedule tag: the schedule summary plus the time of day
+     * for daily and longer repeats, e.g. "Every Mon at 10:00 am". Hourly
+     * and minute repeats, and schedules with no time set, keep the summary.
+     *
+     * @since 2.1.3
+     *
+     * @param array $sched Normalized schedule config.
+     *
+     * @return string Plain text.
+     */
+    private static function card_schedule_label( array $sched ) {
+        $summary = self::schedule_summary( $sched );
+        $time = Config::to_hhmm( ( isset( $sched['at_time'] ) ? $sched['at_time'] : '' ) );
+        $repeats = ( isset( $sched['repeats'] ) ? $sched['repeats'] : 'daily' );
+        if ( '' === $time || 'recurring' !== (( isset( $sched['mode'] ) ? $sched['mode'] : '' )) || !\in_array( $repeats, array(
+            'daily',
+            'weekly',
+            'monthly',
+            'yearly'
+        ), true ) ) {
+            return $summary;
+        }
+        // A wall-clock time: format it without any time zone shift.
+        $label = \wp_date( (string) \get_option( 'time_format' ), (int) \strtotime( '2000-01-01 ' . $time . ':00 UTC' ), new \DateTimeZone('UTC') );
+        /* translators: 1: schedule summary, e.g. "Every Mon"; 2: time of day, e.g. "10:00 am". */
+        return \sprintf( \__( '%1$s at %2$s', 'wp-auto-republish' ), $summary, $label );
+    }
+
+    /**
+     * Plain-English reason a rule's run picked no post.
+     *
+     * @since 2.1.3
+     *
+     * @param string $reason Reason key of Selector::explain_empty().
+     * @param array  $config Rule config.
+     *
+     * @return string
+     */
+    private static function empty_reason_text( $reason, array $config ) {
+        switch ( $reason ) {
+            case 'no_posts':
+                return \__( 'Its post types have no posts to pick from.', 'wp-auto-republish' );
+            case 'age':
+                $config = RuleStore::sanitize_config( $config );
+                $min = self::age_label( $config['age_min'] );
+                if ( '' !== $min && '' === (string) $config['age_max'] && '' === (string) $config['exclude_before'] ) {
+                    /* translators: %s: post age, e.g. "6 months". */
+                    return \sprintf( \__( 'No post is older than %s yet.', 'wp-auto-republish' ), $min );
+                }
+                return \__( 'No post is in its age range.', 'wp-auto-republish' );
+            case 'filters':
+                return \__( 'No post matches its category, tag, author or featured image filters.', 'wp-auto-republish' );
+            case 'queued':
+                return \__( 'Every matching post is already waiting to be republished.', 'wp-auto-republish' );
+            case 'excluded':
+                return \__( 'Every matching post is excluded from republishing or skipped by its settings.', 'wp-auto-republish' );
+            case 'selection':
+                return \__( 'Search Console targeting or the AI evergreen check skipped every matching post.', 'wp-auto-republish' );
+        }
+        return \__( 'No post matches it yet.', 'wp-auto-republish' );
+    }
+
+    /**
+     * One plain line under a rule card's tags: which posts the rule picks
+     * and how many, e.g. "1 post per run · Oldest first · Older than
+     * 6 months · In News". The schedule and post types are tags already.
+     *
+     * @since 2.1.3
+     *
+     * @param array $config Rule config.
+     *
+     * @return string Plain text.
+     */
+    private static function card_summary( array $config ) {
+        $config = RuleStore::sanitize_config( $config );
+        $parts = array();
+        $number = (int) $config['number_posts'];
+        if ( 0 === $number ) {
+            $parts[] = \__( 'Every matching post per run', 'wp-auto-republish' );
+        } else {
+            /* translators: %s: number of posts. */
+            $parts[] = \sprintf( \_n(
+                '%s post per run',
+                '%s posts per run',
+                $number,
+                'wp-auto-republish'
+            ), \number_format_i18n( $number ) );
+        }
+        $combos = self::order_combo_labels();
+        $combo = self::order_combo_key( $config['orderby'], $config['order'] );
+        if ( isset( $combos[$combo] ) ) {
+            $parts[] = $combos[$combo];
+        }
+        $min = self::age_label( $config['age_min'] );
+        $max = self::age_label( $config['age_max'] );
+        if ( '' !== $min ) {
+            /* translators: %s: age, e.g. "6 months". */
+            $parts[] = \sprintf( \__( 'Older than %s', 'wp-auto-republish' ), $min );
+        }
+        if ( '' !== $max ) {
+            /* translators: %s: age, e.g. "2 years". */
+            $parts[] = \sprintf( \__( 'Newer than %s', 'wp-auto-republish' ), $max );
+        }
+        if ( !empty( $config['taxonomies'] ) ) {
+            $names = array();
+            foreach ( $config['taxonomies'] as $item ) {
+                $label = \RevivePress\AI\Abilities\Helpers::term_label( $item );
+                if ( '' === $label ) {
+                    continue;
+                }
+                // "Category: News" → "News".
+                $pos = \strrpos( $label, ': ' );
+                $names[] = ( false === $pos ? $label : \substr( $label, $pos + 2 ) );
+            }
+            if ( $names ) {
+                $list = \implode( ', ', \array_slice( $names, 0, 2 ) ) . (( \count( $names ) > 2 ? ' +' . (\count( $names ) - 2) : '' ));
+                if ( 'exclude' === $config['taxonomies_filter'] ) {
+                    /* translators: %s: term names, e.g. "News, Tips". */
+                    $parts[] = \sprintf( \__( 'Not in %s', 'wp-auto-republish' ), $list );
+                } else {
+                    /* translators: %s: term names, e.g. "News, Tips". */
+                    $parts[] = \sprintf( \__( 'In %s', 'wp-auto-republish' ), $list );
+                }
+            }
+        }
+        if ( !empty( $config['authors'] ) ) {
+            $count = \count( $config['authors'] );
+            if ( 'exclude' === $config['authors_filter'] ) {
+                /* translators: %s: number of authors. */
+                $parts[] = \sprintf( \_n(
+                    'Not by %s author',
+                    'Not by %s authors',
+                    $count,
+                    'wp-auto-republish'
+                ), \number_format_i18n( $count ) );
+            } else {
+                /* translators: %s: number of authors. */
+                $parts[] = \sprintf( \_n(
+                    'By %s author',
+                    'By %s authors',
+                    $count,
+                    'wp-auto-republish'
+                ), \number_format_i18n( $count ) );
+            }
+        }
+        if ( (int) $config['daily_cap'] > 0 ) {
+            /* translators: %s: number of posts. */
+            $parts[] = \sprintf( \__( 'Max %s a day', 'wp-auto-republish' ), \number_format_i18n( (int) $config['daily_cap'] ) );
+        }
+        $search = ( isset( $config['search']['mode'] ) ? (string) $config['search']['mode'] : 'off' );
+        $modes = array(
+            'declining' => \__( 'Posts losing traffic', 'wp-auto-republish' ),
+            'striking'  => \__( 'Posts close to page one', 'wp-auto-republish' ),
+            'seasonal'  => \__( 'Seasonal posts', 'wp-auto-republish' ),
+        );
+        if ( isset( $modes[$search] ) ) {
+            $parts[] = $modes[$search];
+        }
+        if ( 'clone' === $config['republish_action'] ) {
+            $parts[] = \__( 'As a new copy', 'wp-auto-republish' );
+        }
+        return \implode( ' · ', $parts );
+    }
+
+    /**
+     * "6 months" from a stored age shorthand ("6m"); empty when unset.
+     *
+     * @since 2.1.3
+     *
+     * @param string $value Age shorthand.
+     *
+     * @return string
+     */
+    private static function age_label( $value ) {
+        list( $number, $unit ) = self::parse_age( $value );
+        if ( '' === $number ) {
+            return '';
+        }
+        $number = (int) $number;
+        $units = array();
+        /* translators: %s: number of minutes. */
+        $units['i'] = \_n_noop( '%s minute', '%s minutes', 'wp-auto-republish' );
+        /* translators: %s: number of hours. */
+        $units['h'] = \_n_noop( '%s hour', '%s hours', 'wp-auto-republish' );
+        /* translators: %s: number of days. */
+        $units['d'] = \_n_noop( '%s day', '%s days', 'wp-auto-republish' );
+        /* translators: %s: number of weeks. */
+        $units['w'] = \_n_noop( '%s week', '%s weeks', 'wp-auto-republish' );
+        /* translators: %s: number of months. */
+        $units['m'] = \_n_noop( '%s month', '%s months', 'wp-auto-republish' );
+        /* translators: %s: number of years. */
+        $units['y'] = \_n_noop( '%s year', '%s years', 'wp-auto-republish' );
+        $noop = ( isset( $units[$unit] ) ? $units[$unit] : $units['d'] );
+        return \sprintf( \translate_nooped_plural( $noop, $number, 'wp-auto-republish' ), \number_format_i18n( $number ) );
     }
 
     /**
@@ -2199,7 +2921,7 @@ class RulesPage {
 							<div class="rvp-card__body">
 								<div class="rvp-fields">
 									<?php 
-        self::field_open( \__( 'Rule name', 'wp-auto-republish' ), \__( 'Shown in the rules list, the calendar and the activity log.', 'wp-auto-republish' ) );
+        self::field_open( \__( 'Rule name', 'wp-auto-republish' ), \__( 'Shown in the rules list, the calendar and Event Logs.', 'wp-auto-republish' ) );
         ?>
 										<input type="text" id="rvp_rule_name" name="rvp_rule[name]" class="rvp-input w-full text-sm!" value="<?php 
         echo \esc_attr( $name );
@@ -2211,10 +2933,7 @@ class RulesPage {
         ?>
 								</div>
 								<?php 
-        self::render_schedule_fields( $sched, 'rvp_rule[schedule]' );
-        ?>
-								<?php 
-        self::render_jitter_field( $config );
+        self::render_schedule_fields( $sched, 'rvp_rule[schedule]', $config );
         ?>
 							</div>
 						</section>
@@ -2437,10 +3156,13 @@ class RulesPage {
      *
      * @param array  $sched Normalized schedule config.
      * @param string $base  Form field name base.
+     * @param array|null $config Rule config. When given, the Daily window,
+     *                           Ends and Random delay rows go in a collapsed
+     *                           "More schedule options" section. Since 2.1.3.
      *
      * @return void
      */
-    public static function render_schedule_fields( array $sched, $base = 'schedule' ) {
+    public static function render_schedule_fields( array $sched, $base = 'schedule', $config = null ) {
         $premium = \revivepress_fs()->can_use_premium_code__premium_only();
         $mode = ( isset( $sched['mode'] ) && 'disable' !== $sched['mode'] ? $sched['mode'] : 'after' );
         $kind = ( in_array( $mode, array('after', 'date'), true ) ? 'once' : $mode );
@@ -2520,6 +3242,8 @@ class RulesPage {
 						<?php 
             $units = array();
             foreach ( array(
+                'minutes',
+                'hours',
                 'days',
                 'weeks',
                 'months',
@@ -2647,27 +3371,6 @@ class RulesPage {
             'week'  => array(\__( 'Same weekday', 'wp-auto-republish' ), 'week' === $by),
         ) );
         self::field_close();
-        // Daily window: applies to every recurring kind since the
-        // Global → Rule unification (the engine clamps runs into it).
-        self::field_open( \__( 'Daily window', 'wp-auto-republish' ), \__( 'Runs are placed inside this window; leave empty for no restriction.', 'wp-auto-republish' ), array(
-            'when' => $recurring,
-        ) );
-        ?>
-				<input type="time" step="60" name="<?php 
-        echo \esc_attr( $name( 'window_start' ) );
-        ?>" value="<?php 
-        echo \esc_attr( Config::to_hhmm( ( isset( $sched['window_start'] ) ? $sched['window_start'] : '' ) ) );
-        ?>" class="rvp-input flex-1" />
-				<span class="text-[13px] text-ink-500"><?php 
-        \esc_html_e( 'to', 'wp-auto-republish' );
-        ?></span>
-				<input type="time" step="60" name="<?php 
-        echo \esc_attr( $name( 'window_end' ) );
-        ?>" value="<?php 
-        echo \esc_attr( Config::to_hhmm( ( isset( $sched['window_end'] ) ? $sched['window_end'] : '' ) ) );
-        ?>" class="rvp-input flex-1" />
-			<?php 
-        self::field_close();
         list( $start_value, $start_min ) = self::datetime_local( ( isset( $sched['start_date'] ) ? (string) $sched['start_date'] : '' ), ( isset( $sched['at_time'] ) ? (string) $sched['at_time'] : '' ) );
         self::field_open( \__( 'Starts on', 'wp-auto-republish' ), \__( 'Date and time when the recurring schedule begins.', 'wp-auto-republish' ), array(
             'when' => $recurring,
@@ -2698,6 +3401,76 @@ class RulesPage {
 				<?php 
             self::field_close();
         }
+        // Daily window and Ends, collapsed with the Random delay when a
+        // rule config is given: the last row of the box, like "More
+        // filters", open when one of them is in use.
+        if ( \is_array( $config ) ) {
+            ?>
+				<details class="rvp-setting-details"<?php 
+            echo ( self::schedule_more_is_default( $sched, $config ) ? '' : ' open' );
+            ?>>
+					<summary><span class="dashicons dashicons-admin-generic"></span> <?php 
+            \esc_html_e( 'More schedule options', 'wp-auto-republish' );
+            ?></summary>
+					<?php 
+            self::render_schedule_more_fields( $sched, $base, false );
+            self::render_jitter_field( $config, false );
+            ?>
+				</details>
+				<?php 
+        } else {
+            self::render_schedule_more_fields( $sched, $base );
+        }
+        // No "When finished" here: a rule has no single post whose status
+        // could change when its schedule ends (the post metabox has it).
+        ?>
+		</div>
+		<?php 
+    }
+
+    /**
+     * The less used schedule rows: Daily window and Ends.
+     *
+     * @since 2.1.3
+     *
+     * @param array  $sched Normalized schedule config.
+     * @param string $base  Form field name base.
+     * @param bool   $wrap  Print the rows' own field box.
+     *
+     * @return void
+     */
+    public static function render_schedule_more_fields( array $sched, $base = 'schedule', $wrap = true ) {
+        $premium = \revivepress_fs()->can_use_premium_code__premium_only();
+        $name = function ( $key ) use($base) {
+            return $base . '[' . $key . ']';
+        };
+        $recurring = array(
+            $name( 'kind' ) => 'recurring',
+        );
+        echo ( $wrap ? '<div class="rvp-fields">' : '' );
+        ?>
+			<?php 
+        // Daily window: applies to every recurring kind since the
+        // Global → Rule unification (the engine clamps runs into it).
+        self::field_open( \__( 'Daily window', 'wp-auto-republish' ), \__( 'Runs are placed inside this window; leave empty for no restriction.', 'wp-auto-republish' ), array(
+            'when' => $recurring,
+        ) );
+        ?>
+				<input type="time" step="60" name="<?php 
+        echo \esc_attr( $name( 'window_start' ) );
+        ?>" value="<?php 
+        echo \esc_attr( Config::to_hhmm( ( isset( $sched['window_start'] ) ? $sched['window_start'] : '' ) ) );
+        ?>" class="rvp-input flex-1" />
+				<span class="text-[13px] text-ink-500"><?php 
+        \esc_html_e( 'to', 'wp-auto-republish' );
+        ?></span>
+				<input type="time" step="60" name="<?php 
+        echo \esc_attr( $name( 'window_end' ) );
+        ?>" value="<?php 
+        echo \esc_attr( Config::to_hhmm( ( isset( $sched['window_end'] ) ? $sched['window_end'] : '' ) ) );
+        ?>" class="rvp-input flex-1" />
+			<?php 
+        self::field_close();
         // Shared "Ends" field.
         self::field_open( \__( 'Ends', 'wp-auto-republish' ), \__( 'Stop condition for this schedule.', 'wp-auto-republish' ), array(
             'when'   => array(
@@ -2747,11 +3520,22 @@ class RulesPage {
 				</span>
 			<?php 
         self::field_close();
-        // No "When finished" here: a rule has no single post whose status
-        // could change when its schedule ends (the post metabox has it).
-        ?>
-		</div>
-		<?php 
+        echo ( $wrap ? '</div>' : '' );
+    }
+
+    /**
+     * Whether a rule's less used schedule settings are all at their
+     * defaults, so "More schedule options" can start closed.
+     *
+     * @since 2.1.3
+     *
+     * @param array $sched  Normalized schedule config.
+     * @param array $config Rule config (for the random delay).
+     *
+     * @return bool
+     */
+    private static function schedule_more_is_default( array $sched, array $config ) {
+        return empty( $sched['window_start'] ) && empty( $sched['window_end'] ) && 'never' === (( isset( $sched['end'] ) ? $sched['end'] : 'never' )) && empty( $config['randomness'] );
     }
 
     /**
@@ -2860,151 +3644,6 @@ class RulesPage {
         ?>
 
 			<?php 
-        self::field_open( \__( 'Post statuses', 'wp-auto-republish' ), \__( 'Filter eligible posts by their current publication status.', 'wp-auto-republish' ), array(
-            'locked' => !$premium,
-            'ctrl'   => 'rvp-field__ctrl--full',
-        ) );
-        ?>
-				<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
-					<?php 
-        foreach ( $statuses as $status => $label ) {
-            ?>
-						<?php 
-            self::chip(
-                'rvp_rule[config][post_statuses][]',
-                $status,
-                $label,
-                \in_array( $status, $selected_statuses, true )
-            );
-            ?>
-					<?php 
-        }
-        ?>
-				</div>
-			<?php 
-        self::field_close();
-        ?>
-
-			<?php 
-        self::field_open( \__( 'Taxonomies & terms', 'wp-auto-republish' ), \__( 'Include or exclude specific categories, tags, or terms. Leave empty for all.', 'wp-auto-republish' ), array(
-            'ctrl' => 'rvp-field__ctrl--full',
-        ) );
-        ?>
-				<div class="rvp-filter-combo">
-					<?php 
-        self::segment( 'rvp_rule[config][taxonomies_filter]', $include_mode( 'taxonomies_filter' ) );
-        ?>
-					<select id="rvp-rule-taxonomies" name="rvp_rule[config][taxonomies][]" multiple class="rvp-select2" data-placeholder="<?php 
-        \esc_attr_e( 'Search taxonomies & terms…', 'wp-auto-republish' );
-        ?>">
-						<?php 
-        $rendered = array();
-        // Free: post categories and tags only (custom taxonomies
-        // are premium and listed in the locked row below).
-        foreach ( $this->get_taxonomies( array(
-            'public' => true,
-        ), false, !$premium ) as $taxonomy ) {
-            // A taxonomy with no terms would render an empty heading.
-            if ( empty( $taxonomy['categories'] ) ) {
-                continue;
-            }
-            echo '<optgroup label="' . \esc_attr( $taxonomy['label'] ) . '">';
-            foreach ( (array) $taxonomy['categories'] as $value => $label ) {
-                $rendered[] = (string) $value;
-                echo '<option value="' . \esc_attr( $value ) . '" ' . \selected( \in_array( (string) $value, $taxonomies, true ), true, false ) . '>' . \esc_html( $label ) . '</option>';
-            }
-            echo '</optgroup>';
-        }
-        // Stored terms the list above did not render (deleted term,
-        // taxonomy no longer listed) stay selected so the next save
-        // does not silently drop them from the rule.
-        // Values this build cannot use are left out: saving drops them.
-        foreach ( array_filter( array_diff( array_map( 'strval', $taxonomies ), $rendered ), array(RuleStore::class, 'is_allowed_term') ) as $taxonomy ) {
-            $data = $this->process_taxonomy( $taxonomy );
-            $term = ( \is_array( $data ) && \count( $data ) >= 2 ? \get_term( (int) $data[1] ) : null );
-            $label = ( $term && !\is_wp_error( $term ) ? $term->name : $taxonomy );
-            echo '<option value="' . \esc_attr( $taxonomy ) . '" selected="selected">' . \esc_html( $label ) . '</option>';
-        }
-        ?>
-					</select>
-				</div>
-			<?php 
-        self::field_close();
-        ?>
-
-			<?php 
-        $locked_taxonomies = ( $premium ? array() : $this->locked_taxonomies() );
-        if ( !empty( $locked_taxonomies ) ) {
-            ?>
-				<?php 
-            self::field_open( \__( 'Custom taxonomies', 'wp-auto-republish' ), \__( 'Include or exclude terms of custom taxonomies, such as product categories.', 'wp-auto-republish' ), array(
-                'locked' => true,
-                'ctrl'   => 'rvp-field__ctrl--full',
-            ) );
-            ?>
-					<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
-						<?php 
-            foreach ( $locked_taxonomies as $taxonomy => $label ) {
-                ?>
-							<?php 
-                self::chip(
-                    '',
-                    $taxonomy,
-                    $label,
-                    false,
-                    true
-                );
-                ?>
-						<?php 
-            }
-            ?>
-					</div>
-				<?php 
-            self::field_close();
-            ?>
-			<?php 
-        }
-        ?>
-
-			<?php 
-        self::field_open( \__( 'Author filter', 'wp-auto-republish' ), \__( 'Only republish posts written by specific authors.', 'wp-auto-republish' ), array(
-            'locked' => !$premium,
-            'ctrl'   => 'rvp-field__ctrl--full',
-        ) );
-        ?>
-				<div class="rvp-filter-combo">
-					<?php 
-        self::segment( 'rvp_rule[config][authors_filter]', $include_mode( 'authors_filter' ) );
-        ?>
-					<select id="rvp-rule-authors" name="rvp_rule[config][authors][]" multiple class="rvp-select2" data-placeholder="<?php 
-        \esc_attr_e( 'Search authors…', 'wp-auto-republish' );
-        ?>">
-						<?php 
-        foreach ( $authors as $author_id ) {
-            $user = \get_user_by( 'id', $author_id );
-            echo '<option value="' . \esc_attr( (string) $author_id ) . '" selected="selected">' . \esc_html( ( $user ? $user->display_name : '#' . $author_id ) ) . '</option>';
-        }
-        // The select2 has no remote source, so every selectable
-        // author has to be rendered as an option up front.
-        $rvp_users = \get_users( array(
-            'has_published_posts' => true,
-            'exclude'             => $authors,
-            'orderby'             => 'display_name',
-            'order'               => 'ASC',
-            'number'              => 500,
-            'fields'              => array('ID', 'display_name'),
-        ) );
-        foreach ( $rvp_users as $rvp_user ) {
-            echo '<option value="' . \esc_attr( (string) $rvp_user->ID ) . '">' . \esc_html( $rvp_user->display_name ) . '</option>';
-        }
-        ?>
-					</select>
-				</div>
-			<?php 
-        self::field_close();
-        ?>
-
-			<?php 
         self::field_open( \__( 'Pick order', 'wp-auto-republish' ), \__( 'Which eligible posts are picked first on every run. While Search Console targeting below has a target, that target\'s order is used instead.', 'wp-auto-republish' ) );
         ?>
 				<?php 
@@ -3070,27 +3709,181 @@ class RulesPage {
         ?>
 
 			<?php 
-        self::render_volume_rows( $config );
+        self::render_volume_rows( $config, true );
         ?>
 
 			<?php 
         // Collapsed unless one of its filters is in use.
         ?>
 			<details class="rvp-setting-details"<?php 
-        echo ( empty( $config['exclude_before'] ) && 'enable' !== (( isset( $config['thumbnail'] ) ? $config['thumbnail'] : '' )) && 'enable' !== (( isset( $config['sticky'] ) ? $config['sticky'] : '' )) && 'enable' !== (( isset( $config['unchanged'] ) ? $config['unchanged'] : '' )) && empty( $config['include_ids'] ) && empty( $config['exclude_ids'] ) ? '' : ' open' );
+        echo ( array('publish') === array_values( (array) $selected_statuses ) && empty( $taxonomies ) && empty( $authors ) && empty( $config['daily_cap'] ) && empty( $config['exclude_before'] ) && 'enable' !== (( isset( $config['thumbnail'] ) ? $config['thumbnail'] : '' )) && 'enable' !== (( isset( $config['sticky'] ) ? $config['sticky'] : '' )) && 'enable' !== (( isset( $config['unchanged'] ) ? $config['unchanged'] : '' )) && empty( $config['include_ids'] ) && empty( $config['exclude_ids'] ) ? '' : ' open' );
         ?>>
 				<summary><span class="dashicons dashicons-filter"></span> <?php 
         \esc_html_e( 'More filters', 'wp-auto-republish' );
         ?></summary>
 
 				<?php 
-        self::field_open( \__( 'Exclude published before', 'wp-auto-republish' ), \__( 'Posts published before this date are never picked (dd/mm/yyyy). If the Post age window also sets a maximum age, the stricter of the two applies.', 'wp-auto-republish' ), array(
+        self::field_open( \__( 'Post statuses', 'wp-auto-republish' ), \__( 'Filter eligible posts by their current publication status.', 'wp-auto-republish' ), array(
+            'locked' => !$premium,
+            'ctrl'   => 'rvp-field__ctrl--full',
+        ) );
+        ?>
+					<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
+						<?php 
+        foreach ( $statuses as $status => $label ) {
+            ?>
+							<?php 
+            self::chip(
+                'rvp_rule[config][post_statuses][]',
+                $status,
+                $label,
+                \in_array( $status, $selected_statuses, true )
+            );
+            ?>
+						<?php 
+        }
+        ?>
+					</div>
+				<?php 
+        self::field_close();
+        ?>
+
+				<?php 
+        self::field_open( \__( 'Taxonomies & terms', 'wp-auto-republish' ), \__( 'Include or exclude specific categories, tags, or terms. Leave empty for all.', 'wp-auto-republish' ), array(
+            'ctrl' => 'rvp-field__ctrl--full',
+        ) );
+        ?>
+					<div class="rvp-filter-combo">
+						<?php 
+        self::segment( 'rvp_rule[config][taxonomies_filter]', $include_mode( 'taxonomies_filter' ) );
+        ?>
+						<select id="rvp-rule-taxonomies" name="rvp_rule[config][taxonomies][]" multiple class="rvp-select2" data-placeholder="<?php 
+        \esc_attr_e( 'Search taxonomies & terms…', 'wp-auto-republish' );
+        ?>">
+							<?php 
+        $rendered = array();
+        // Free: post categories and tags only (custom taxonomies
+        // are premium and listed in the locked row below).
+        foreach ( $this->get_taxonomies( array(
+            'public' => true,
+        ), false, !$premium ) as $taxonomy ) {
+            // A taxonomy with no terms would render an empty heading.
+            if ( empty( $taxonomy['categories'] ) ) {
+                continue;
+            }
+            echo '<optgroup label="' . \esc_attr( $taxonomy['label'] ) . '">';
+            foreach ( (array) $taxonomy['categories'] as $value => $label ) {
+                $rendered[] = (string) $value;
+                echo '<option value="' . \esc_attr( $value ) . '" ' . \selected( \in_array( (string) $value, $taxonomies, true ), true, false ) . '>' . \esc_html( $label ) . '</option>';
+            }
+            echo '</optgroup>';
+        }
+        // Stored terms the list above did not render (deleted term,
+        // taxonomy no longer listed) stay selected so the next save
+        // does not silently drop them from the rule.
+        // Values this build cannot use are left out: saving drops them.
+        foreach ( array_filter( array_diff( array_map( 'strval', $taxonomies ), $rendered ), array(RuleStore::class, 'is_allowed_term') ) as $taxonomy ) {
+            $data = $this->process_taxonomy( $taxonomy );
+            $term = ( \is_array( $data ) && \count( $data ) >= 2 ? \get_term( (int) $data[1] ) : null );
+            $label = ( $term && !\is_wp_error( $term ) ? $term->name : $taxonomy );
+            echo '<option value="' . \esc_attr( $taxonomy ) . '" selected="selected">' . \esc_html( $label ) . '</option>';
+        }
+        ?>
+						</select>
+					</div>
+				<?php 
+        self::field_close();
+        ?>
+
+				<?php 
+        $locked_taxonomies = ( $premium ? array() : $this->locked_taxonomies() );
+        if ( !empty( $locked_taxonomies ) ) {
+            ?>
+					<?php 
+            self::field_open( \__( 'Custom taxonomies', 'wp-auto-republish' ), \__( 'Include or exclude terms of custom taxonomies, such as product categories.', 'wp-auto-republish' ), array(
+                'locked' => true,
+                'ctrl'   => 'rvp-field__ctrl--full',
+            ) );
+            ?>
+						<div class="flex w-full max-w-full flex-wrap justify-start gap-2">
+							<?php 
+            foreach ( $locked_taxonomies as $taxonomy => $label ) {
+                ?>
+								<?php 
+                self::chip(
+                    '',
+                    $taxonomy,
+                    $label,
+                    false,
+                    true
+                );
+                ?>
+							<?php 
+            }
+            ?>
+						</div>
+					<?php 
+            self::field_close();
+            ?>
+				<?php 
+        }
+        ?>
+
+				<?php 
+        self::field_open( \__( 'Author filter', 'wp-auto-republish' ), \__( 'Only republish posts written by specific authors.', 'wp-auto-republish' ), array(
+            'locked' => !$premium,
+            'ctrl'   => 'rvp-field__ctrl--full',
+        ) );
+        ?>
+					<div class="rvp-filter-combo">
+						<?php 
+        self::segment( 'rvp_rule[config][authors_filter]', $include_mode( 'authors_filter' ) );
+        ?>
+						<select id="rvp-rule-authors" name="rvp_rule[config][authors][]" multiple class="rvp-select2" data-placeholder="<?php 
+        \esc_attr_e( 'Search authors…', 'wp-auto-republish' );
+        ?>">
+							<?php 
+        foreach ( $authors as $author_id ) {
+            $user = \get_user_by( 'id', $author_id );
+            echo '<option value="' . \esc_attr( (string) $author_id ) . '" selected="selected">' . \esc_html( ( $user ? $user->display_name : '#' . $author_id ) ) . '</option>';
+        }
+        // The select2 has no remote source, so every selectable
+        // author has to be rendered as an option up front.
+        $rvp_users = \get_users( array(
+            'has_published_posts' => true,
+            'exclude'             => $authors,
+            'orderby'             => 'display_name',
+            'order'               => 'ASC',
+            'number'              => 500,
+            'fields'              => array('ID', 'display_name'),
+        ) );
+        foreach ( $rvp_users as $rvp_user ) {
+            echo '<option value="' . \esc_attr( (string) $rvp_user->ID ) . '">' . \esc_html( $rvp_user->display_name ) . '</option>';
+        }
+        ?>
+						</select>
+					</div>
+				<?php 
+        self::field_close();
+        ?>
+
+				<?php 
+        self::render_daily_limit_row( $config );
+        ?>
+
+
+				<?php 
+        self::field_open( \__( 'Exclude published before', 'wp-auto-republish' ), \__( 'Posts published before this date are never picked. If the Post age window also sets a maximum age, the stricter of the two applies.', 'wp-auto-republish' ), array(
             'locked' => !$premium,
         ) );
         ?>
-					<input type="text" name="rvp_rule[config][exclude_before]" value="<?php 
-        echo \esc_attr( ( isset( $config['exclude_before'] ) ? $config['exclude_before'] : '' ) );
-        ?>" placeholder="dd/mm/yyyy" class="rvp-input w-[140px] flex-none" />
+					<?php 
+        // Stored as dd/mm/yyyy; a date field cannot be misread.
+        $before = \DateTime::createFromFormat( '!d/m/Y', ( isset( $config['exclude_before'] ) ? (string) $config['exclude_before'] : '' ) );
+        ?>
+					<input type="date" data-rvp-past-date name="rvp_rule[config][exclude_before]" value="<?php 
+        echo \esc_attr( ( $before ? $before->format( 'Y-m-d' ) : '' ) );
+        ?>" class="rvp-input w-[160px] flex-none" />
 				<?php 
         self::field_close();
         ?>
@@ -3268,12 +4061,14 @@ class RulesPage {
      *
      * @param array $config Rule config.
      *
+     * @param bool  $skip_daily_limit Leave out the Daily limit row, printed
+     *                               under "More filters" instead. Since 2.1.3.
+     *
      * @return void
      */
-    private static function render_volume_rows( array $config ) {
+    private static function render_volume_rows( array $config, $skip_daily_limit = false ) {
         $premium = \revivepress_fs()->can_use_premium_code__premium_only();
         $number = (int) (( isset( $config['number_posts'] ) ? $config['number_posts'] : 1 ));
-        $daily_cap = (int) (( isset( $config['daily_cap'] ) ? $config['daily_cap'] : 0 ));
         self::field_open( \__( 'Posts per run', 'wp-auto-republish' ), \sprintf( 
             /* translators: %d: highest number of posts per run the field accepts. */
             \__( 'How many eligible posts each run picks and republishes, from 1 to %d. 0 picks every eligible post (up to 500 a run). The Daily limit below can lower it.', 'wp-auto-republish' ),
@@ -3295,6 +4090,24 @@ class RulesPage {
         ?></span>
 		<?php 
         self::field_close();
+        if ( $skip_daily_limit ) {
+            return;
+        }
+        self::render_daily_limit_row( $config );
+    }
+
+    /**
+     * The Daily limit row (Premium), printed under "More filters".
+     *
+     * @since 2.1.3
+     *
+     * @param array $config Rule config.
+     *
+     * @return void
+     */
+    private static function render_daily_limit_row( array $config ) {
+        $premium = \revivepress_fs()->can_use_premium_code__premium_only();
+        $daily_cap = (int) (( isset( $config['daily_cap'] ) ? $config['daily_cap'] : 0 ));
         self::field_open( \__( 'Daily limit', 'wp-auto-republish' ), \__( 'Most posts this rule may republish per day, counted from midnight. Once it is reached, the rest of that day\'s runs pick nothing. Leave empty for no limit.', 'wp-auto-republish' ), array(
             'locked' => !$premium,
         ) );
@@ -3373,9 +4186,11 @@ class RulesPage {
      *
      * @param array $config Rule config.
      *
+     * @param bool  $wrap   Print the row's own field box. Since 2.1.3.
+     *
      * @return void
      */
-    private static function render_jitter_field( array $config ) {
+    private static function render_jitter_field( array $config, $wrap = true ) {
         $jitter = array(
             '0'     => \__( 'None — exact time', 'wp-auto-republish' ),
             '300'   => \__( 'Up to 5 minutes', 'wp-auto-republish' ),
@@ -3395,9 +4210,7 @@ class RulesPage {
             /* translators: %s: human readable duration, e.g. "10 mins". */
             $jitter[(string) $randomness] = sprintf( \__( 'Up to %s', 'wp-auto-republish' ), \human_time_diff( 0, $randomness ) );
         }
-        ?>
-		<div class="rvp-fields">
-			<?php 
+        echo ( $wrap ? '<div class="rvp-fields">' : '' );
         self::field_open( \__( 'Random delay (Jitter)', 'wp-auto-republish' ), \__( 'Each post a run picks republishes at a random moment up to this long after the run, so updates do not all land in the same minute. Applies to every schedule mode, and can go past the end of the Daily window.', 'wp-auto-republish' ) );
         ?>
 				<select name="rvp_rule[config][randomness]" class="rvp-input w-full">
@@ -3407,9 +4220,7 @@ class RulesPage {
 				</select>
 			<?php 
         self::field_close();
-        ?>
-		</div>
-		<?php 
+        echo ( $wrap ? '</div>' : '' );
     }
 
     /**
@@ -3557,6 +4368,39 @@ class RulesPage {
                 $error = \__( 'The free version allows exactly one Republish Rule. Upgrade to Premium to create unlimited rules.', 'wp-auto-republish' );
                 $upgrade = true;
                 break;
+            case 'template':
+                $error = \__( 'That rule could not be created. Please try again, or build the rule yourself.', 'wp-auto-republish' );
+                break;
+            case 'expired':
+                $error = \__( 'This page was open for too long, so nothing was changed. Please try again.', 'wp-auto-republish' );
+                break;
+            case 'store':
+                $error = \__( 'The rule could not be saved to the database. Please try again.', 'wp-auto-republish' );
+                break;
+            case 'no_run':
+                $error = \__( 'Rule saved, but no run is planned: its schedule has no date left. Pick a later date.', 'wp-auto-republish' );
+                break;
+            case 'run_off':
+                $error = \__( 'Turn the rule on first, then run it.', 'wp-auto-republish' );
+                break;
+            case 'run_busy':
+                $error = \__( 'This rule is already running. Try again in a few minutes.', 'wp-auto-republish' );
+                break;
+            case 'run_skipped':
+                $error = \__( 'The rule did not run, because its daily limit is reached. It runs again tomorrow.', 'wp-auto-republish' );
+                break;
+        }
+        // A rule just run by hand ("Republish now").
+        if ( isset( $_GET['ran'] ) ) {
+            $ran_arg = function ( $key ) {
+                return ( isset( $_GET[$key] ) ? \absint( \wp_unslash( $_GET[$key] ) ) : 0 );
+            };
+            $success = self::ran_message(
+                $ran_arg( 'posts' ),
+                $ran_arg( 'first' ),
+                $ran_arg( 'until' ),
+                $ran_arg( 'ran' )
+            );
         }
         // phpcs:enable
         if ( $success ) {

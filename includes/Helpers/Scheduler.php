@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Thin Action Scheduler wrappers for the plugin's background tasks.
  *
- * Defaults to the legacy `wp-auto-republish` group; the durable engine uses
- * Engine\Scheduler instead.
+ * They use the group of Engine\Scheduler (GROUP), which the durable engine
+ * schedules through directly.
  */
 trait Scheduler
 {
@@ -33,7 +33,7 @@ trait Scheduler
 	 *
 	 * @return int Action ID (0 when it could not be scheduled).
 	 */
-	protected function schedule_single_action( $timestamp, $hook, $args = array(), $priority = 5, $unique = false, $group = 'wp-auto-republish' ) {
+	protected function schedule_single_action( $timestamp, $hook, $args = array(), $priority = 5, $unique = false, $group = 'revivepress' ) {
 		return \as_schedule_single_action( $timestamp, $hook, $args, $group, $unique, $priority ); // @phpstan-ignore-line
 	}
 
@@ -46,12 +46,14 @@ trait Scheduler
 	 *
 	 * @return void
 	 */
-	protected function unschedule_all_actions( string $hook, array $args = array(), string $group = 'wp-auto-republish' ) {
+	protected function unschedule_all_actions( string $hook, array $args = array(), string $group = 'revivepress' ) {
 		\as_unschedule_all_actions( $hook, $args, $group ); // @phpstan-ignore-line
 	}
 
 	/**
-	 * Create a repeating action.
+	 * Create a repeating action, unless the same one is already queued.
+	 *
+	 * @since 2.1.3 The action is unique.
 	 *
 	 * @param int    $timestamp First run (UTC epoch).
 	 * @param int    $interval  Seconds between runs.
@@ -62,8 +64,8 @@ trait Scheduler
 	 *
 	 * @return int Action ID (0 when it could not be scheduled).
 	 */
-	protected function schedule_recurring_action( $timestamp, $interval, $hook, $args = array(), $priority = 10, $group = 'wp-auto-republish' ) {
-		return \as_schedule_recurring_action( $timestamp, $interval, $hook, $args, $group, false, $priority ); // @phpstan-ignore-line
+	protected function schedule_recurring_action( $timestamp, $interval, $hook, $args = array(), $priority = 10, $group = 'revivepress' ) {
+		return \as_schedule_recurring_action( $timestamp, $interval, $hook, $args, $group, true, $priority ); // @phpstan-ignore-line
 	}
 
 	/**
@@ -75,7 +77,7 @@ trait Scheduler
 	 *
 	 * @return bool False as well when Action Scheduler is not loaded.
 	 */
-	protected function has_scheduled_action( string $hook, $args = null, string $group = 'wp-auto-republish' ) {
+	protected function has_scheduled_action( string $hook, $args = null, string $group = 'revivepress' ) {
 		if ( ! \function_exists( 'as_has_scheduled_action' ) ) {
 			return false;
 		}

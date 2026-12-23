@@ -4,7 +4,7 @@
  * Plugin Name: RevivePress
  * Plugin URI: https://wprevivepress.com?utm_source=landing&utm_medium=plugin
  * Description: RevivePress, the all-in-one tool for republishing & cloning old posts and pages which push old posts to your front page, the top of archive pages, and back into RSS feeds. Ideal for sites with a large repository of evergreen content.
- * Version: 2.1.2
+ * Version: 2.1.3
  * Requires at least: 5.3
  * Requires PHP: 7.4
  * Author: Sayan Datta
@@ -64,7 +64,7 @@ if ( ! class_exists( 'RevivePress' ) ) {
 		 *
 		 * @var string
 		 */
-		public $version = '2.1.2';
+		public $version = '2.1.3';
 
 		/**
 		 * Minimum version of WordPress required to run RevivePress.
@@ -219,6 +219,32 @@ if ( ! class_exists( 'RevivePress' ) ) {
 				'plugin_icon',
 				function() {
 					return __DIR__ . '/assets/images/logo.png';
+				}
+			);
+
+			// Upgrade links (the Upgrade menu item, the Plugins screen link, the
+			// plugin's own buttons and Freemius' notices) open the pricing page
+			// on the website instead of the pricing page and checkout in WP Admin.
+			// With a URL here, Freemius adds the menu item as a link and no
+			// longer registers its own pricing page.
+			revivepress_fs()->add_filter(
+				'pricing_url',
+				function() {
+					return add_query_arg( \RevivePress\Helpers\Docs::utm( 'upgrade' ), 'https://wprevivepress.com/pricing/' );
+				}
+			);
+
+			// Renewing a license ("Renew license" in update notices) happens in
+			// the customer portal on the website, which renews the same license.
+			// The return URL of a checkout opened in WP Admin is left alone.
+			revivepress_fs()->add_filter(
+				'checkout_url',
+				function( $url ) {
+					if ( false !== strpos( (string) $url, 'process_redirect' ) ) {
+						return $url;
+					}
+
+					return add_query_arg( \RevivePress\Helpers\Docs::utm( 'renew' ), 'https://wprevivepress.com/account/' );
 				}
 			);
 

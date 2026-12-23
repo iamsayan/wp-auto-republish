@@ -38,6 +38,14 @@ final class RuleEngine {
 	use Logger;
 
 	/**
+	 * Option: why each rule's last run picked no post, keyed by rule ID
+	 * (`reason`, `at`). Not autoloaded.
+	 *
+	 * @since 2.1.3
+	 */
+	const EMPTY_RUNS_OPTION = 'rvp_rule_empty_runs';
+
+	/**
 	 * Schedule manager used to arm, re-arm and disarm rule actions.
 	 *
 	 * @var Manager
@@ -170,8 +178,14 @@ final class RuleEngine {
 			$remaining = max( 0, $daily_cap - $used );
 
 			if ( 0 === $remaining ) {
-				// Cap reached: skip this tick but keep the series alive.
-				$this->manager->re_arm( 'rule', $rule_id, $schedule, (int) $rule['occurrences'], 'rule' );
+				// Cap reached: skip this tick but keep the series alive. A
+				// one-time run has no next occurrence, so it moves to just
+				// after midnight, when the count starts again.
+				if ( Config::is_recurring( $schedule ) ) {
+					$this->manager->re_arm( 'rule', $rule_id, $schedule, (int) $rule['occurrences'], 'rule' );
+				} else {
+					$this->manager->schedule_once( 'rule', $rule_id, ( new \DateTimeImmutable( 'tomorrow', \wp_timezone() ) )->getTimestamp() + MINUTE_IN_SECONDS, 'rule' );
+				}
 
 				return;
 			}
@@ -197,10 +211,11 @@ final class RuleEngine {
 		}
 
 		if ( ! empty( $post_ids ) ) {
-			DailyCounter::add( 'wpar_daily_rule_', $rule_id, count( $post_ids ), 2 * DAY_IN_SECONDS );
+			DailyCounter::add( 'wpar_daily_rule_', $rule_id, count( $post_ids ) );
 		}
 
 		RuleStore::mark_run( $rule_id );
+		self::record_picks( $rule_id, $post_ids, $selector );
 
 		// Recorded on the schedule row too: if this process dies before the
 		// re-arm below, the reconciler finalizes the tick instead of running
@@ -287,6 +302,63 @@ final class RuleEngine {
 	}
 
 	/**
+	 * Remember why a run picked no post, for the rule's card; a run that
+	 * picked posts clears it.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param int      $rule_id  Rule ID.
+	 * @param int[]    $post_ids Posts the run picked.
+	 * @param Selector $selector Selector of the run.
+	 *
+	 * @return void
+	 */
+	private static function record_picks( $rule_id, array $post_ids, Selector $selector ) {
+		$empty = \get_option( self::EMPTY_RUNS_OPTION, array() );
+		$empty = \is_array( $empty ) ? $empty : array();
+
+		if ( ! empty( $post_ids ) ) {
+			if ( isset( $empty[ $rule_id ] ) ) {
+				unset( $empty[ $rule_id ] );
+				\update_option( self::EMPTY_RUNS_OPTION, $empty, false );
+			}
+
+			return;
+		}
+
+		$empty[ $rule_id ] = array(
+			'reason' => $selector->explain_empty( $rule_id, Clock::now() ),
+			'at'     => Clock::now(),
+		);
+		\update_option( self::EMPTY_RUNS_OPTION, $empty, false );
+	}
+
+	/**
+	 * Why the rule's last run picked no post: a reason key of
+	 * Selector::explain_empty(). '' when it picked posts, has not run, or
+	 * was edited since (the reason may no longer hold).
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param array $rule Rule row.
+	 *
+	 * @return string
+	 */
+	public static function empty_reason( array $rule ) {
+		$empty = \get_option( self::EMPTY_RUNS_OPTION, array() );
+		$id    = isset( $rule['rule_id'] ) ? (int) $rule['rule_id'] : 0;
+
+		if ( ! \is_array( $empty ) || ! isset( $empty[ $id ]['reason'], $empty[ $id ]['at'] ) ) {
+			return '';
+		}
+		if ( (int) $empty[ $id ]['at'] < (int) ( isset( $rule['updated_gmt'] ) ? $rule['updated_gmt'] : 0 ) ) {
+			return '';
+		}
+
+		return (string) $empty[ $id ]['reason'];
+	}
+
+	/**
 	 * Clean up everything for a deleted rule.
 	 *
 	 * @param int $rule_id Rule ID.
@@ -299,5 +371,12 @@ final class RuleEngine {
 		$this->manager->disable( 'rule', $rule_id );
 		ScheduleStore::delete( 'rule', $rule_id );
 		\delete_option( Selector::CYCLE_OPTION . $rule_id );
+		DailyCounter::forget( $rule_id );
+
+		$empty = \get_option( self::EMPTY_RUNS_OPTION, array() );
+		if ( \is_array( $empty ) && isset( $empty[ $rule_id ] ) ) {
+			unset( $empty[ $rule_id ] );
+			\update_option( self::EMPTY_RUNS_OPTION, $empty, false );
+		}
 	}
 }

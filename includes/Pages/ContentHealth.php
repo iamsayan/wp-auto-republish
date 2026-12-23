@@ -141,10 +141,22 @@ class ContentHealth {
 	 * Register hooks.
 	 */
 	public function register() {
-		$this->capability = $this->do_filter( 'manage_options_capability', 'manage_options' );
+		// On init, not now: the theme, which may filter it, loads later.
+		$this->action( 'init', 'set_capability', 1 );
 
 		$this->action( 'admin_menu', 'add_page', 15 );
 	}
+	/**
+	 * Read the filterable capability of this screen.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @return void
+	 */
+	public function set_capability() {
+		$this->capability = $this->do_filter( 'manage_options_capability', 'manage_options' );
+	}
+
 
 	/**
 	 * Add the submenu page, right after the rules, and wire the screen's
@@ -433,12 +445,12 @@ class ContentHealth {
 	public function duration( $days ) {
 		if ( $days >= 360 ) {
 			$years = (int) \round( $days / 365 );
-			/* translators: %s: number. */
+			/* translators: %s: number of years. */
 			return \sprintf( \_n( '%s year', '%s years', $years, 'wp-auto-republish' ), \number_format_i18n( $years ) );
 		}
 
 		$months = (int) \round( $days / 30 );
-		/* translators: %s: number. */
+		/* translators: %s: number of months. */
 		return \sprintf( \_n( '%s month', '%s months', $months, 'wp-auto-republish' ), \number_format_i18n( $months ) );
 	}
 
@@ -864,7 +876,7 @@ class ContentHealth {
 				<?php endif; ?>
 				<div class="rvp-health-filters__group">
 					<label class="rvp-health-filters__label" for="rvp-health-type"><?php \esc_html_e( 'Post type', 'wp-auto-republish' ); ?></label>
-					<select name="post_type_filter" id="rvp-health-type" onchange="this.form.submit()">
+					<select name="post_type_filter" id="rvp-health-type" onchange="if(this.form.paged){this.form.paged.value=1;}this.form.submit()">
 						<option value=""><?php \esc_html_e( 'All types', 'wp-auto-republish' ); ?></option>
 						<?php
 						$picked = \sanitize_key( $this->input( 'post_type_filter' ) );

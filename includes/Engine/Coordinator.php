@@ -15,6 +15,8 @@
  */
 namespace RevivePress\Engine;
 
+use RevivePress\Base\Activate;
+use RevivePress\Base\Uninstall;
 use RevivePress\Engine\Schedule\Manager;
 use RevivePress\Core\Rules\RuleEngine;
 use RevivePress\Core\Rules\RuleStore;
@@ -92,7 +94,10 @@ final class Coordinator {
         $this->runner = new Runner();
         $this->reconciler = new Reconciler();
         $this->runner->register();
+        // 2: right after Action Scheduler starts (1), before any task check.
+        \add_action( 'init', array(Scheduler::class, 'merge_old_group'), 2 );
         $this->action( 'init', 'boot', 20 );
+        \add_filter( 'wpmu_drop_tables', array(Uninstall::class, 'site_tables') );
         $this->action( Scheduler::HOOK_TICK, 'tick' );
         $this->action(
             Scheduler::HOOK_RULE,
@@ -223,8 +228,14 @@ final class Coordinator {
         // it off front-end and REST requests. Admin screens, WP-Cron (where
         // Action Scheduler's queue runner itself runs) and WP-CLI are enough
         // to restore a lost tick before anything could execute it.
-        if ( \is_admin() || \wp_doing_cron() || \defined( 'WP_CLI' ) && WP_CLI ) {
+        if ( \is_admin() && !\wp_doing_ajax() || \wp_doing_cron() || \defined( 'WP_CLI' ) && WP_CLI ) {
             $this->schedule_tick();
+        }
+        // A network site the activation hook never ran on. Before anything
+        // (admin_init) stores a version, which would look like an upgrade.
+        if ( !\get_option( 'rvp_schedules_state' ) && Activate::open_fresh_site( \get_option( 'revivepress_version' ) ) ) {
+            \update_option( 'revivepress_version', REVIVEPRESS_VERSION, false );
+            Activate::seed_logging_setting();
         }
         if ( self::v2_enabled() ) {
             // Recover schedules after deactivation/reactivation or crashes.
@@ -309,6 +320,7 @@ final class Coordinator {
             // Rules arm their own schedules; the tick only keeps rows and
             // Action Scheduler actions consistent.
             $this->reconciler->run();
+            Scheduler::cancel_duplicates();
         } finally {
             $this->unlock();
         }

@@ -796,7 +796,7 @@ final class Client {
 		$text = self::result_text( $result );
 		if ( '' === \trim( $text ) ) {
 			return new \WP_Error(
-				'revivepress_ai_empty',
+				'revivepress_ai_no_reply',
 				self::cut_off( $result )
 					? \__( 'The AI reply was cut off before it finished. Please try again, or pick a model that does not think first on RevivePress → AI Tools.', 'wp-auto-republish' )
 					: \__( 'The AI provider sent an empty reply. Please try again.', 'wp-auto-republish' ),

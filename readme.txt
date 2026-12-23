@@ -3,7 +3,7 @@ Contributors: infosatech
 Tags: republish, old post, old post promoter, SEO, rss
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 2.1.2
+Stable tag: 2.1.3
 Requires PHP: 7.4
 Donate link: https://www.paypal.me/iamsayan/
 License: GPLv3
@@ -185,62 +185,49 @@ IndexNow is not used on local or staging sites, or when "Discourage search engin
 
 If you like RevivePress, please take a moment to [give a 5-star rating](https://wordpress.org/support/plugin/wp-auto-republish/reviews/#new-post). It helps to keep development and support going strong. Thank you!
 
-= 2.1.2 =
-Release Date: 18th December, 2026
+= 2.1.3 =
+Release Date: 23rd December, 2026
 
-* Security: Contributors could set per-post schedules through the REST API.
-* Security: Refresh with AI requests ignored the roles and post types set under In the Editor.
-* Security: AI apps could reach write actions through the WordPress MCP adapter with changes turned off.
-* Security: AI writing abilities ignored the In the Editor roles, post types and Write with AI switch.
-* Fixed: Rewrite & Republish deleted the original post, losing its menu items, front-page setting, child pages and settings. The original is now updated in place.
-* Fixed: Posts a rule had already picked were still republished after the rule was deleted or turned off.
-* Fixed: A run delayed by downtime or an idle WP-Cron dated the post in the past.
-* Fixed: Duplicate rules, and rules not ordered oldest first, kept picking the same post.
-* Fixed: A trashed post could be restored by its schedule, and skipped runs applied the "when finished" status.
-* Fixed: Finished one-time rules and ended series ran again after a rule was re-enabled.
-* Fixed: Wrong run times with some time windows, DST changes, weekday filters and monthly "same weekday" schedules.
-* Fixed: Republishing failed on posts whose page template no longer exists, and a pending post lost its slug.
-* Fixed: "Below the newest post" put the republished post at the top of the list.
-* Fixed: "Republish now" could apply a finished post schedule's end status, such as Draft.
-* Fixed: A rule's daily limit counted posts picked the day before.
-* Fixed: "End after N runs" kept counting runs from a rule's old schedule.
-* Fixed: Weekday-only rules were shown as "Every day".
-* Fixed: Client reports compared a month in progress with the whole previous month.
-* Fixed: Reconnecting Search Console to another property mixed in the old property's data.
-* Fixed: Write with AI ignored the roles and post types allowed under In the Editor.
-* Fixed: Undoing an AI refresh overwrote an "Updated on" note edited by hand.
-* Fixed: Sharing issues on LinkedIn, Bluesky, Telegram, Facebook, X, Instagram, Google Business Profile and Mastodon.
-* Fixed: LinkBoost missed links to a post's old address after a republish.
-* Fixed: The Calendar kept showing runs after a rule's "End after N runs" limit.
-* Fixed: Dialogs ran off phone screens, and the posts list title column had no room on smaller screens.
-* Fixed: Accessibility, contrast and right-to-left layout issues.
-* Fixed: Rewrite & Republish could reset WooCommerce stock and review counts, briefly publish the copy, or restore a trashed original.
-* Fixed: Undo left the alternate title, URL slug and history entry of the run.
-* Fixed: Translations were republished with the source post's alternate titles, or dated now instead of with the source post.
-* Fixed: Old post URLs returned 404 with RevivePress date permalinks instead of redirecting.
-* Fixed: Per-post schedules stopped for good while the licence was briefly inactive.
-* Fixed: Free rules could target custom post types and taxonomies, which are Premium features.
-* Fixed: Insights counted views without a baseline, measured duplicates on the original and missed Rewrite & Republish.
-* Fixed: Client reports showed a drop in Search Console numbers from Google's 2–3 day data delay.
-* Fixed: Switching the Search Console property during a sync skipped its history.
-* Fixed: The re-share queue ignored a post's Custom social accounts, and X and Tumblr connect errors hid the reason.
-* Fixed: MCP sign-in lockouts also blocked valid apps, and junk registrations could block new connections.
-* Fixed: The post editor or rule builder could silently refuse to save because of a hidden field.
-* Fixed: Other users' private posts showed in the dashboard widget, and the Republish Info column missed rule post types.
-* Fixed: A failed Rewrite & Republish merge left the copy's terms and custom fields on the original.
-* Fixed: A Calendar run moved earlier could run again at its old slot after the rule was saved.
-* Fixed: Editing a finished one-time rule ran it again even when its date stayed the same.
-* Fixed: Pending Rewrite copies took up a rule's post limit.
-* Fixed: Posts set to Custom social accounts could stall the re-share queue.
-* Fixed: Saving settings with an inactive licence turned Event Logging off.
-* Fixed: The banner prefix could not be emptied.
-* Fixed: Insights counted Rewrite & Republish runs from before 2.1.2 as pure gains.
-* Fixed: Old post URLs redirected feeds to the post page and dropped the query string.
-* Fixed: LinkBoost listed posts that were made private.
-* Improved: The schedule engine recovers better from crashed runs and lost background tasks.
-* Improved: The original-date sort no longer overrides other sort orders or WooCommerce shop pages.
-* Improved: LiteSpeed Cache 3+ purge, Escape closes dialogs, translated weekday names.
-* Improved: Emailed newsletter digests include an unsubscribe link.
+= Free and Premium =
+* Added: One-click ready-made rules on the Dashboard of a new site, each showing which post it would republish next.
+* Added: A Dashboard warning when scheduled republishing runs late because WP-Cron is not running.
+* Added: Rule cards say which posts the rule picks and what time it runs.
+* Added: When a run republishes nothing, the rule card and Republish now say why, for example that no post is old enough yet.
+* Added: A Republish now button on each rule card, and after turning on a ready-made rule.
+* Added: The rule builder warns about filters that cancel each other out and a half-filled daily window.
+* Improved: New installs no longer turn on a Global Republish rule by themselves.
+* Improved: The rule builder shows the essential settings first; the rest are under More schedule options and More filters.
+* Improved: Upgrade links open the pricing page on the RevivePress website.
+* Improved: The Scheduled Tasks screen shows only the tasks of RevivePress, including social shares and emails, with matching counts and search.
+* Improved: All background tasks now use one Action Scheduler group, `revivepress`. Tasks already queued are moved.
+* Improved: A new or changed rule says so when no run is planned.
+* Improved: Fewer database queries on admin, AJAX and background requests.
+* Fixed: Repeating background tasks, such as the 5-minute check, could be queued twice. Extra copies are now removed automatically.
+* Fixed: Saving from a page left open too long did nothing; it now asks you to try again.
+* Fixed: Year and month archives showed every post after using Fix Permalink Structure.
+* Fixed: AI titles lost quotation marks that belong to the text.
+* Fixed: Changing the Content Health post type from a later page showed an empty list.
+* Fixed: Deleting a site from a multisite network left the plugin's tables behind.
+* Fixed: Small display fixes in the AI box and in option buttons on phones.
+
+= Premium =
+* Added: The rule builder warns about custom dates it cannot read.
+* Improved: Renew license opens the customer portal on the RevivePress website.
+* Improved: One-time rules can run after minutes or hours, and Exclude published before is a date picker.
+* Fixed: The daily limit could reset early on sites with a persistent object cache, and could cancel a one-time rule.
+* Fixed: The most viewed order of the re-share queue only looked at recent posts.
+* Fixed: The re-share queue used up posts while no social account was connected.
+* Fixed: Refresh with AI could add a second updated note when the first one had been styled.
+* Fixed: A rule whose schedule had ended could not be edited.
+* Fixed: Publishing a post again after its one-time schedule had run could republish it once more and set it back to draft.
+* Fixed: Alternate titles could rename a post to "(no title)".
+* Fixed: Long titles cut off the link and hashtags in X and Bluesky posts. Bluesky now shows long links shortened.
+* Fixed: Undoing an AI refresh could restore the wrong excerpt on sites without an SEO plugin.
+* Fixed: AI excerpts lost quotation marks that belong to the text.
+* Fixed: The original text was not kept as a revision when AI changes or LinkBoost links were added to a post without revisions.
+* Fixed: Emoji in the title showed as broken characters on image cards.
+* Fixed: The email about a duplicate had no original publish date, and plain-text reports showed HTML codes in titles.
+* Fixed: Small display fixes in the internal link box, Results, Event Logs, Search & SEO and the right-to-left Calendar.
 
 = Other Versions =
 
@@ -248,6 +235,6 @@ Release Date: 18th December, 2026
 
 == Upgrade Notice ==
 
-= 2.1.2 =
-Important fixes to the republish engine, Rewrite & Republish, social sharing and reports, plus a security fix.
+= 2.1.3 =
+Easier setup with ready-made rules, a simpler rule builder and many fixes, including year and month archives and posts set back to draft after publishing.
 

@@ -10,7 +10,6 @@
 
 namespace RevivePress\Base;
 
-use RevivePress\Core\Rules\RuleStore;
 use RevivePress\Engine\Scheduler;
 
 
@@ -23,6 +22,23 @@ use RevivePress\Engine\Scheduler;
  */
 class Uninstall
 {
+	/**
+	 * The plugin's tables, without the prefix. Named literally: some of the
+	 * classes that own them are premium-only, and a premium -> free downgrade
+	 * leaves their tables behind for the free build to clean up.
+	 *
+	 * @since 2.1.3
+	 */
+	const TABLES = array(
+		'rvp_logs',
+		'rvp_schedules',
+		'rvp_rules',
+		'revivepress_oauth',
+		'rvp_stats',
+		'rvp_stats_hours',
+		'rvp_search',
+	);
+
 	/**
 	 * Post types removed in 2.0. Their posts, metas and capabilities can
 	 * still be present on upgraded sites.
@@ -228,6 +244,8 @@ class Uninstall
 			'rvp_rules_schema',
 			'rvp_reconcile_cursor',
 			'rvp_unified_rule_id',
+			'rvp_rule_empty_runs',
+			'rvp_task_group_merged',
 			'wpar_caps_version',
 			// Schema marker of the MCP OAuth table.
 			'rvp_oauth_schema',
@@ -338,6 +356,8 @@ class Uninstall
 			'rvp_social_queue_lock',
 			// "From the archive" block's cached post IDs.
 			'rvp_archive_block',
+			// Posts named on the ready-made rule cards.
+			'rvp_template_picks',
 			// Title tests: daily check for tests without a queued job (cleared
 			// on deactivation so reactivation re-arms them at once).
 			'rvp_title_test_check',
@@ -354,7 +374,7 @@ class Uninstall
 			delete_transient( $transient );
 		}
 
-		// Daily counter transients are date-keyed; remove them (and their timeouts) from the options table with a prefix-anchored match.
+		// Daily counter transients (before 2.1.3) are date-keyed; remove them (and their timeouts) from the options table with a prefix-anchored match.
 		$wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
@@ -362,6 +382,11 @@ class Uninstall
 				$wpdb->esc_like( '_transient_timeout_wpar_daily_' ) . '%'
 			)
 		);
+
+		// Daily counters since 2.1.3 (Engine\DailyCounter, plain options).
+		foreach ( \RevivePress\Engine\DailyCounter::PREFIXES as $prefix ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
+		}
 
 		// Rule rotation cycles (Engine\Selector, plain options).
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'rvp_rule_cycle_' ) . '%' ) );
@@ -457,27 +482,10 @@ class Uninstall
 			// phpcs:enable
 		}
 
-		// Drop the dedicated log table. Named literally rather than via
-		// LogStore::table(): that class is premium-only, and a premium -> free
-		// downgrade leaves the table behind for the free build to clean up.
-		self::drop_table( $wpdb->prefix . 'rvp_logs' );
-
-		// Drop the durable schedule + rules tables.
-		self::drop_table( \RevivePress\Engine\ScheduleStore::table() );
-		self::drop_table( RuleStore::table() );
-
-		// Drop the MCP OAuth table (clients, hashed codes and tokens). Named
-		// literally so uninstall does not depend on the AI layer loading.
-		self::drop_table( $wpdb->prefix . 'revivepress_oauth' );
-
-		// Drop the Insights daily view counter table (premium-only class, so
-		// named literally like the log table).
-		self::drop_table( $wpdb->prefix . 'rvp_stats' );
-		self::drop_table( $wpdb->prefix . 'rvp_stats_hours' );
-
-		// Drop the Search Console data table (premium-only class, so named
-		// literally like the log table).
-		self::drop_table( $wpdb->prefix . 'rvp_search' );
+		// Drop the plugin's own tables.
+		foreach ( self::TABLES as $table ) {
+			self::drop_table( $wpdb->prefix . $table );
+		}
 
 		// Remove the generated social image cards (uploads/revivepress-cards).
 		// Inlined: the card class is premium-only.
@@ -542,5 +550,24 @@ class Uninstall
 				$role->remove_cap( $cap );
 			}
 		}
+	}
+
+	/**
+	 * Let WordPress drop the plugin's tables with a deleted network site.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string[] $tables Tables to drop.
+	 *
+	 * @return string[]
+	 */
+	public static function site_tables( $tables ) {
+		global $wpdb;
+
+		foreach ( self::TABLES as $table ) {
+			$tables[] = $wpdb->prefix . $table;
+		}
+
+		return $tables;
 	}
 }

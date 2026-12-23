@@ -1,8 +1,73 @@
 == Changelog ==
 
+= 2.1.2 =
+Release Date: 18th December, 2026
+
+= Free and Premium =
+* Security: AI apps could reach write actions through the WordPress MCP adapter with changes turned off.
+* Security: AI writing abilities ignored the In the Editor roles, post types and Write with AI switch.
+* Fixed: Posts a rule had already picked were still republished after the rule was deleted or turned off.
+* Fixed: A run delayed by downtime or an idle WP-Cron dated the post in the past.
+* Fixed: Rules not ordered oldest first kept picking the same post.
+* Fixed: Wrong run times with some time windows, DST changes, weekday filters and monthly "same weekday" schedules.
+* Fixed: Republishing failed on posts whose page template no longer exists.
+* Fixed: "Below the newest post" put the republished post at the top of the list.
+* Fixed: Weekday-only rules were shown as "Every day".
+* Fixed: Write with AI ignored the roles and post types allowed under In the Editor.
+* Fixed: Dialogs ran off phone screens.
+* Fixed: Accessibility, contrast and right-to-left layout issues.
+* Fixed: Translations were dated now instead of with the source post.
+* Fixed: Old post URLs returned 404 with RevivePress date permalinks instead of redirecting.
+* Fixed: Free rules could target custom post types and taxonomies, which are Premium features.
+* Fixed: MCP sign-in lockouts also blocked valid apps, and junk registrations could block new connections.
+* Fixed: The post editor or rule builder could silently refuse to save because of a hidden field.
+* Fixed: The banner prefix could not be emptied.
+* Fixed: Old post URLs redirected feeds to the post page and dropped the query string.
+* Improved: The schedule engine recovers better from crashed runs and lost background tasks.
+* Improved: LiteSpeed Cache 3+ purge, Escape closes dialogs, translated weekday names.
+
+= Premium =
+* Security: Contributors could set per-post schedules through the REST API.
+* Security: Refresh with AI requests ignored the roles and post types set under In the Editor.
+* Fixed: Rewrite & Republish deleted the original post, losing its menu items, front-page setting, child pages and settings. The original is now updated in place.
+* Fixed: Rules that create duplicates kept picking the same post.
+* Fixed: A trashed post could be restored by its schedule, and skipped runs applied the "when finished" status.
+* Fixed: Finished one-time rules and ended series ran again after a rule was re-enabled.
+* Fixed: A pending post lost its slug when it was republished.
+* Fixed: "Republish now" could apply a finished post schedule's end status, such as Draft.
+* Fixed: A rule's daily limit counted posts picked the day before.
+* Fixed: "End after N runs" kept counting runs from a rule's old schedule.
+* Fixed: Client reports compared a month in progress with the whole previous month.
+* Fixed: Reconnecting Search Console to another property mixed in the old property's data.
+* Fixed: Undoing an AI refresh overwrote an "Updated on" note edited by hand.
+* Fixed: Sharing issues on LinkedIn, Bluesky, Telegram, Facebook, X, Instagram, Google Business Profile and Mastodon.
+* Fixed: LinkBoost missed links to a post's old address after a republish.
+* Fixed: The Calendar kept showing runs after a rule's "End after N runs" limit.
+* Fixed: The posts list title column had no room on smaller screens.
+* Fixed: Rewrite & Republish could reset WooCommerce stock and review counts, briefly publish the copy, or restore a trashed original.
+* Fixed: Undo left the alternate title, URL slug and history entry of the run.
+* Fixed: Translations were republished with the source post's alternate titles.
+* Fixed: Per-post schedules stopped for good while the licence was briefly inactive.
+* Fixed: Insights counted views without a baseline, measured duplicates on the original and missed Rewrite & Republish.
+* Fixed: Client reports showed a drop in Search Console numbers from Google's 2–3 day data delay.
+* Fixed: Switching the Search Console property during a sync skipped its history.
+* Fixed: The re-share queue ignored a post's Custom social accounts, and X and Tumblr connect errors hid the reason.
+* Fixed: Other users' private posts showed in the dashboard widget, and the Republish Info column missed rule post types.
+* Fixed: A failed Rewrite & Republish merge left the copy's terms and custom fields on the original.
+* Fixed: A Calendar run moved earlier could run again at its old slot after the rule was saved.
+* Fixed: Editing a finished one-time rule ran it again even when its date stayed the same.
+* Fixed: Pending Rewrite copies took up a rule's post limit.
+* Fixed: Posts set to Custom social accounts could stall the re-share queue.
+* Fixed: Saving settings with an inactive licence turned Event Logging off.
+* Fixed: Insights counted Rewrite & Republish runs from before 2.1.2 as pure gains.
+* Fixed: LinkBoost listed posts that were made private.
+* Improved: The original-date sort no longer overrides other sort orders or WooCommerce shop pages.
+* Improved: Emailed newsletter digests include an unsubscribe link.
+
 = 2.1.1 =
 Release Date: 18th December, 2026
 
+= Free and Premium =
 * Added: Content Health screen with stale posts, an Overlap tab and per-post exclusion.
 * Added: Undo republish, from the Posts screen and Content Health.
 * Added: Content health status in the post editor.
@@ -11,70 +76,78 @@ Release Date: 18th December, 2026
 * Added: WP-CLI commands (wp revivepress).
 * Added: Translation sync for WPML and Polylang.
 * Added: AI Usage & Costs with a monthly token limit.
-* Added: Google Business Profile sharing (Premium).
-* Added: Title A/B tests and fresh featured images on AI refresh (Premium).
-* Added: AI refresh levels, web fact checks and per-language refresh (Premium).
-* Added: Seasonal peak and Losing traffic targeting from Search Console (Premium).
-* Added: Best time to republish (Premium).
-* Added: Low traffic and Losing traffic tabs in Content Health (Premium).
-* Added: Newsletter digest through Mailchimp, Kit, Brevo or email (Premium).
-* Added: Monthly client report with a printable PDF page (Premium).
-* Changed: All email settings are now in Settings → Emails & Reports.
-* Changed: View counting moved to Settings → System & Diagnostics.
-* Changed: Each social network has one "Image" setting.
-* Changed: "Declining clicks" targeting is now "Losing traffic".
 * Changed: RevivePress → AI is now AI Tools, and menu items were reordered.
 * Changed: Run now no longer starts a rule that is already running.
 * Fixed: Force-included posts ignored a rule's exclusions.
-* Fixed: The Calendar and client report failed on WordPress 5.3 to 5.6.
 * Fixed: Dates showed English month names on non-English sites.
-* Fixed: The posts list "published … ago" time was off by the time-zone offset.
-* Fixed: A Pinterest account could be activated without a board.
-* Fixed: X shared no image when the featured image was over 5 MB.
 * Fixed: Post ID lists written with spaces were misread.
 * Fixed: The upgrade notice showed on new installs.
 * Developer: Removed four internal hooks; editor box tabs follow hook priority.
 
+= Premium =
+* Added: Google Business Profile sharing.
+* Added: Title A/B tests and fresh featured images on AI refresh.
+* Added: AI refresh levels, web fact checks and per-language refresh.
+* Added: Seasonal peak and Losing traffic targeting from Search Console.
+* Added: Best time to republish.
+* Added: Low traffic and Losing traffic tabs in Content Health.
+* Added: Newsletter digest through Mailchimp, Kit, Brevo or email.
+* Added: Monthly client report with a printable PDF page.
+* Changed: All email settings are now in Settings → Emails & Reports.
+* Changed: View counting moved to Settings → System & Diagnostics.
+* Changed: Each social network has one "Image" setting.
+* Changed: "Declining clicks" targeting is now "Losing traffic".
+* Fixed: The Calendar and client report failed on WordPress 5.3 to 5.6.
+* Fixed: The posts list "published … ago" time was off by the time-zone offset.
+* Fixed: A Pinterest account could be activated without a board.
+* Fixed: X shared no image when the featured image was over 5 MB.
+
 = 2.1.0 =
 Release Date: 12th December, 2026
 
+= Free and Premium =
 * Added: Build with AI, rule templates and a new Add Rule screen.
 * Added: Rule summary card with the upcoming runs.
 * Added: Write with AI for titles and "Updated on" notes.
 * Added: AI provider choice with automatic fallback.
 * Added: WordPress Abilities and an MCP endpoint with OAuth 2.1.
-* Added: Bluesky, Discord, Instagram, Mastodon, Telegram and Threads sharing (Premium).
-* Added: AI social captions and generated image cards (Premium).
-* Added: Evergreen re-share queue and share click tracking (Premium).
-* Added: Results dashboard, privacy-friendly view counter and weekly email report (Premium).
-* Added: Google Search Console sync and targeting, and IndexNow (Premium).
-* Added: AI Content Refresh Pro with review mode (Premium).
-* Added: AI evergreen selection and the AI Assistant (Premium).
-* Added: Content Calendar with drag-to-reschedule (Premium).
-* Added: WooCommerce mode and product share tags (Premium).
-* Added: Internal link suggestions after a republish (Premium).
 * Improved: One design and one save bar across every admin screen.
 * Improved: Front-end page views run 2 database queries instead of 27.
-* Improved: Social networks use the WordPress HTTP API instead of bundled SDKs.
 * Improved: Accessibility and phone layouts.
-* Improved: Write with AI and Refresh with AI share one box in the classic editor.
-* Security: Hardened MCP sign-in, dialogs, rule import and social authorization.
+* Security: Hardened MCP sign-in, dialogs and rule import.
 * Fixed: AI features failed with DeepSeek, OpenRouter, Gemini and thinking models.
-* Fixed: Daily limits were exceeded, and run times drifted after DST changes.
+* Fixed: Run times drifted after DST changes.
 * Fixed: Two requests could run the engine at the same time.
+* Fixed: Multisite uninstall skipped sites.
+* Developer: New filters, the rvp_stats and rvp_search tables, and no bundled SDKs.
+
+= Premium =
+* Added: Bluesky, Discord, Instagram, Mastodon, Telegram and Threads sharing.
+* Added: AI social captions and generated image cards.
+* Added: Evergreen re-share queue and share click tracking.
+* Added: Results dashboard, privacy-friendly view counter and weekly email report.
+* Added: Google Search Console sync and targeting, and IndexNow.
+* Added: AI Content Refresh Pro with review mode.
+* Added: AI evergreen selection and the AI Assistant.
+* Added: Content Calendar with drag-to-reschedule.
+* Added: WooCommerce mode and product share tags.
+* Added: Internal link suggestions after a republish.
+* Improved: Social networks use the WordPress HTTP API instead of bundled SDKs.
+* Improved: Write with AI and Refresh with AI share one box in the classic editor.
+* Security: Hardened social authorization.
+* Fixed: Daily limits were exceeded.
 * Fixed: Shares could exceed network limits or contain encoded characters.
 * Fixed: Facebook temporary errors were treated as expired tokens.
 * Fixed: Saving settings removed %XX sequences from share templates.
 * Fixed: Rewrite & Republish lost comment meta and kept copies of deleted originals.
 * Fixed: "Ends" did not apply to Custom dates schedules.
-* Fixed: Logging could not be turned off, and multisite uninstall skipped sites.
+* Fixed: Logging could not be turned off.
 * Fixed: Reset All Plugin Settings removed social and Search Console connections.
-* Developer: New filters, the rvp_stats and rvp_search tables, and no bundled SDKs.
 
 = 2.0.1 =
 Release Date: 3rd October, 2026
 
-* Improved: Connected accounts on the Settings screen now list one per row, with the account name and status on the left and the Board/Section controls and actions on the right.
+= Free and Premium =
 * Fixed: The plugin's rules and schedules database tables are now created on updates that never run the activation hook (automatic updates, WP-CLI and FTP updates), so rules save correctly and the migrated Global Republish rule is seeded on upgrade to 2.0.
 * Fixed: A direct update from 1.x to 2.0 could be misread as a fresh install and skip the engine migration, leaving existing republish rules and per-post schedules behind. Upgrades now always run the migration and carry the legacy data over.
 * Fixed: A fatal "Undefined constant WP_FS__API_TIMEOUT" that could appear once during a plugin update, when the Freemius SDK's API client was loaded from the newly-installed files while the previous SDK config was still in memory. The constant is now defined defensively in the SDK's WordPress API client.
@@ -84,21 +157,40 @@ Release Date: 3rd October, 2026
 * Fixed: The plugin no longer grants capabilities for the `republish_rule` and `republish_log` post types removed in 2.0, and now strips those stale capabilities from existing roles on activation, deactivation and upgrade — and during uninstall.
 * Fixed: "Reset to Factory Defaults" no longer wipes the engine's internal state, which re-ran the 2.0 migration and re-created a deleted Global Republish rule (enabled) and previously deleted legacy rules.
 * Fixed: Attachment pages returned a 404 when the permalink structure used the `%rvp_*%` date tags.
-* Fixed: Site cache was never purged after a republish on the premium build with an expired licence.
 * Fixed: The "Media" post type showed up in post type selectors on non-English sites.
 * Fixed: Closing a confirmation dialog with its X left the Tools button disabled.
+
+= Premium =
+* Improved: Connected accounts on the Settings screen now list one per row, with the account name and status on the left and the Board/Section controls and actions on the right.
+* Fixed: Site cache was never purged after a republish on the premium build with an expired licence.
 
 = 2.0.0 =
 Release Date: 1st October, 2026
 
 RevivePress 2.0 is a major release. The scheduling core has been rewritten as a rule-based engine, the admin interface has been rebuilt on a modern component system, and social sharing has been reworked. Connected social accounts can now be monitored before they break, and X (Twitter) posting has been updated for the current API.
 
+= Free and Premium =
 * Added: New V2 republishing engine with a rule-based scheduler and a rebuilt Republish Rules screen to create, edit, duplicate, enable/disable and delete rules.
-* Added: Event log with a dedicated Logs screen that records every republish run.
 * Added: Rule import and export.
+* Added: Recurring schedule constraints — a weekday allow-list and a daily time window.
+* Added: Minimum PHP version 7.4.
+* Improved: Full redesign of Settings, the Rule editor and the post metabox on a new Tailwind-based design system, replacing the legacy admin CSS.
+* Improved: Settings reorganised into category tabs with hash routing; Social network settings moved from accordions to tabs.
+* Improved: Schedule fields use native date and time pickers, block new dates in the past and treat recurrence end dates as end-of-day.
+* Improved: Frontend query settings and the legacy FetchPosts class were removed in favour of per-rule configuration.
+* Improved: Logging consolidated into a single logger; legacy jQuery UI assets removed.
+* Fixed: PHP 8 type errors on malformed input.
+* Fixed: Recurring schedule calculations, including nth-weekday handling and recurrence loops.
+* Fixed: Post type validation and timestamp handling in global republish.
+* Fixed: Post meta cleanup after republishing.
+* Fixed: Tailwind's position utility no longer overrides WordPress' own ".fixed" class and breaks list tables.
+* Fixed: Uninstall left the hidden `_rvp_` post metas, per-user state and several OAuth transients behind.
+* Updated: Freemius SDK, Action Scheduler and Composer dependencies; package prefixing switched from Mozart to Strauss.
+
+= Premium =
+* Added: Event log with a dedicated Logs screen that records every republish run.
 * Added: Per-rule social sharing — choose which connected accounts each rule shares to, with optional per-post overrides and a "Share on All" action.
 * Added: Custom dates schedule type (your own ordered list of republish dates).
-* Added: Recurring schedule constraints — a weekday allow-list and a daily time window.
 * Added: "Create Duplicate" republish action that publishes a fresh copy and leaves the original untouched.
 * Added: Alternate titles and per-post display/email overrides in the post metabox.
 * Added: Separate "Disable" (single post off, rules stay active) and "Off" (post excluded entirely) modes.
@@ -107,16 +199,10 @@ RevivePress 2.0 is a major release. The scheduling core has been rewritten as a 
 * Added: "Expires soon" state on connected accounts, shown in Settings → Social and carried in the accounts REST response.
 * Added: Dismissible admin notice listing the accounts that need reconnecting.
 * Added: "Shared Link Format" setting to choose between the full permalink and the WordPress shortlink for the %post_url% tag.
-* Added: Minimum PHP version 7.4.
-* Improved: Full redesign of Settings, the Rule editor and the post metabox on a new Tailwind-based design system, replacing the legacy admin CSS.
-* Improved: Settings reorganised into category tabs with hash routing; Social network settings moved from accordions to tabs.
 * Improved: Post metabox schedule builder with mode cards, progressive disclosure and a live schedule preview.
-* Improved: Schedule fields use native date and time pickers, block new dates in the past and treat recurrence end dates as end-of-day.
 * Improved: Candidate titles are now an easy-to-manage tag field, and the schedule and behaviour rows are more compact and consistent.
 * Improved: The same social brand icons are used in Settings, the Rule editor and the metabox, and the locked Premium preview is clearer.
 * Improved: The metabox renders consistently in the classic and block editors; the unused Gutenberg sidebar was removed.
-* Improved: Frontend query settings and the legacy FetchPosts class were removed in favour of per-rule configuration.
-* Improved: Logging consolidated into a single logger; legacy jQuery UI assets removed.
 * Improved: X (Twitter) media uploads use the current v2 media endpoint with a 5 MB size check, replacing the legacy v1.1 upload path.
 * Improved: X (Twitter) now identifies the connected account through the v2 users/me endpoint, with a fallback to the legacy v1.1 endpoint for apps that still have access to it.
 * Improved: Facebook account import uses a bounded Page query, skips Pages without an ID or token, and reports a clear message when no manageable Page is returned.
@@ -126,11 +212,6 @@ RevivePress 2.0 is a major release. The scheduling core has been rewritten as a 
 * Improved: Pinterest pin titles are trimmed to Pinterest's own display limit.
 * Improved: The post metabox social panel now reflects the saved "Off" state when it reopens.
 * Improved: Template tags in the account template editor insert at the cursor instead of doing nothing.
-* Fixed: PHP 8 type errors on malformed input.
-* Fixed: Recurring schedule calculations, including nth-weekday handling and recurrence loops.
-* Fixed: Post type validation and timestamp handling in global republish.
-* Fixed: Post meta cleanup after republishing.
-* Fixed: Tailwind's position utility no longer overrides WordPress' own ".fixed" class and breaks list tables.
 * Fixed: Fatal error when starting the OAuth flow for any provider.
 * Fixed: Social account credentials stored by an earlier build could not be read back, which made every provider fail with "application credentials are missing".
 * Fixed: Facebook Page access tokens are now refreshed from the long-lived token when they expire; the recovery path was previously unreachable.
@@ -138,8 +219,6 @@ RevivePress 2.0 is a major release. The scheduling core has been rewritten as a 
 * Fixed: Repeated %post_content_LENGTH% tags in a single template are all substituted, and a bare %post_content_% is no longer silently blanked.
 * Fixed: Shares that fail with an engine error are logged instead of escaping the share routine.
 * Fixed: Account activation state and the Active/Inactive badge stayed out of sync after toggling.
-* Fixed: Uninstall left the hidden `_rvp_` post metas, per-user state and several OAuth transients behind.
-* Updated: Freemius SDK, Action Scheduler and Composer dependencies; package prefixing switched from Mozart to Strauss.
 * Updated: Tumblr temporary-token transient renamed with the plugin prefix (the old name is still cleared on uninstall).
 
 = 1.5.8 =

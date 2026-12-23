@@ -47,6 +47,7 @@ class RewritePermalinks
 	 */
 	public function register() {
 		$this->action( 'init', 'rewrite_tag' );
+		$this->filter( 'post_rewrite_rules', 'restore_date_archives' );
 		$this->action( 'template_redirect', 'check_rewrite' );
 		$this->filter( 'post_link', 'filter_post_link', 10, 2 );
 		$this->filter( 'post_type_link', 'filter_post_link', 10, 2 );
@@ -62,6 +63,30 @@ class RewritePermalinks
 		foreach ( self::DATE_TAGS as $tag => $spec ) {
 			add_rewrite_tag( '%rvp_' . $tag . '%', $spec[0] );
 		}
+	}
+
+	/**
+	 * Keep the year, month and day archives working.
+	 *
+	 * WordPress also builds archive rules from each folder of the post
+	 * structure. They replace its own date rules, but the %rvp_*% tags filter
+	 * nothing in a query, so every archive listed all posts.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string[] $rules Rewrite rules of the post structure (regex => query).
+	 *
+	 * @return string[]
+	 */
+	public function restore_date_archives( $rules ) {
+		foreach ( $rules as $regex => $query ) {
+			// A single post (or its attachment) keeps the plugin's own tags.
+			if ( ! preg_match( '/[?&](?:name|p|attachment)=/', $query ) ) {
+				$rules[ $regex ] = preg_replace( '/([?&])rvp_(' . implode( '|', array_keys( self::DATE_TAGS ) ) . ')=/', '$1$2=', $query );
+			}
+		}
+
+		return $rules;
 	}
 
 	/**
@@ -87,7 +112,9 @@ class RewritePermalinks
 		// A malformed meta value would make parse_datetime() throw and 500 the page.
 		$original_date = $this->get_valid_original_pub_date( $post_id );
 		if ( '' === $original_date ) {
-			$original_date = get_the_date( 'Y-m-d H:i:s', $post_id );
+			// The stored date, as in filter_post_link(): get_the_date() can be
+			// filtered, and two different dates would redirect forever.
+			$original_date = get_post_field( 'post_date', $post_id );
 		}
 
 		$datetime = $this->parse_datetime( $original_date, 'Y-m-d H:i:s' );

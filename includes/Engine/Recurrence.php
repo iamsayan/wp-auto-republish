@@ -133,15 +133,16 @@ final class Recurrence {
 	 * @param array $config   Normalized config.
 	 * @param int   $from_utc "Current time" UTC epoch.
 	 * @param int   $count    Number of occurrences to preview.
+	 * @param int   $occurrences Runs the series already had. Since 2.1.3.
 	 *
 	 * @return int[] Sorted UTC epochs.
 	 */
-	public static function preview( array $config, $from_utc, $count = 3 ) {
+	public static function preview( array $config, $from_utc, $count = 3, $occurrences = 0 ) {
 		$epochs = array();
 		$cursor = (int) $from_utc;
 
 		for ( $i = 0; $i < max( 1, (int) $count ); $i++ ) {
-			$epoch = ( 0 === $i ) ? self::first( $config, $cursor ) : self::next( $config, $cursor, $i );
+			$epoch = ( 0 === $i ) ? self::first( $config, $cursor, (int) $occurrences ) : self::next( $config, $cursor, (int) $occurrences + $i );
 			if ( null === $epoch ) {
 				break;
 			}

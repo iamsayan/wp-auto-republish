@@ -1283,10 +1283,52 @@ final class Writer {
         $text = (string) \preg_replace( '/\\s+/u', ' ', $text );
         $text = \trim( $text );
         $text = (string) \preg_replace( '/^(?:\\d+[.)]\\s+|[-*•]\\s+)/u', '', $text );
-        // A regex, not trim(): trim()'s character list is bytes, and the
-        // curly quotes share bytes with CJK characters.
-        $text = (string) \preg_replace( '/^[\\s"\'“”‘’«»*_`]+|[\\s"\'“”‘’«»*_`]+$/u', '', $text );
+        $text = (string) \preg_replace( '/^[\\s*_`]+|[\\s*_`]+$/u', '', $text );
+        $text = (string) \preg_replace( '/^[\\s*_`]+|[\\s*_`]+$/u', '', self::unwrap_quotes( $text ) );
         return self::truncate( $text, $max );
+    }
+
+    /**
+     * Remove quotation marks around a whole line. Marks that belong to the
+     * text (`How to Say "Thank You"`) stay.
+     *
+     * @since 2.1.3
+     *
+     * @param string $text One line.
+     *
+     * @return string
+     */
+    private static function unwrap_quotes( $text ) {
+        foreach ( array(
+            '""',
+            "''",
+            '“”',
+            '„“',
+            '‘’',
+            '«»'
+        ) as $pair ) {
+            $open = \mb_substr(
+                $pair,
+                0,
+                1,
+                'UTF-8'
+            );
+            $close = \mb_substr(
+                $pair,
+                1,
+                1,
+                'UTF-8'
+            );
+            if ( !\preg_match( '/^' . $open . '(.+)' . $close . '$/us', $text, $match ) ) {
+                continue;
+            }
+            // An apostrophe inside a word is not a quotation mark.
+            $inner = (string) \preg_replace( '/(?<=\\p{L})[\'’](?=\\p{L})/u', '', $match[1] );
+            if ( false === \strpos( $inner, $open ) && false === \strpos( $inner, $close ) ) {
+                return $match[1];
+            }
+        }
+        return $text;
     }
 
     /**
