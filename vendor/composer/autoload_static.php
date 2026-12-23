@@ -8,8 +8,8 @@ class ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
-        'faa42b95fb3ef212a00fa38fe4bb5709' => __DIR__ . '/..' . '/woocommerce/action-scheduler/action-scheduler.php',
-        '3fe4df76433acc81e903a350d7ef0f17' => __DIR__ . '/../..' . '/functions.php',
+        '6116bb3c2e739c8baa180dc51ba4c9fe' => __DIR__ . '/..' . '/woocommerce/action-scheduler/action-scheduler.php',
+        '1a19a63a1a4b80ac8fcb008711e9450e' => __DIR__ . '/../..' . '/functions.php',
     );
 
     public static $prefixLengthsPsr4 = array (
