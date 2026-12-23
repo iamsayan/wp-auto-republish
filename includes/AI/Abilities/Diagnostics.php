@@ -97,17 +97,7 @@ final class Diagnostics extends Ability {
 				? self::check( 'engine_tick', 'ok', 'The recurring engine tick is scheduled.' )
 				: self::check( 'engine_tick', 'warning', 'The recurring engine tick is not scheduled; it is recreated on the next page load.', 'Load any admin page once.' );
 
-			$late = \as_get_scheduled_actions(
-				array(
-					'group'        => Scheduler::GROUP,
-					'status'       => \ActionScheduler_Store::STATUS_PENDING,
-					'date'         => \gmdate( 'Y-m-d H:i:s', $now - self::OVERDUE_AFTER ),
-					'date_compare' => '<=',
-					'per_page'     => 100,
-				),
-				'ids'
-			);
-			$late = \is_array( $late ) ? \count( $late ) : 0;
+			$late = Scheduler::late_tasks( self::OVERDUE_AFTER );
 
 			$checks[] = 0 === $late
 				? self::check( 'queue_runner', 'ok', 'No RevivePress background task is waiting past its due time.' )

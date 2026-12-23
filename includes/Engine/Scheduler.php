@@ -32,6 +32,37 @@ final class Scheduler {
 	const GROUP        = 'revivepress';
 
 	/**
+	 * Group of the social, email and database tool tasks before 2.1.3. Only
+	 * merge_old_group() uses it.
+	 *
+	 * @since 2.1.3
+	 */
+	const OLD_GROUP = 'wp-auto-republish';
+
+	/**
+	 * Option with the version that last moved the tasks of the old group.
+	 *
+	 * @since 2.1.3
+	 */
+	const MERGED_OPTION = 'rvp_task_group_merged';
+
+	/**
+	 * The plugin's repeating tasks (none has arguments). Each must be queued
+	 * once: see cancel_duplicates().
+	 *
+	 * @since 2.1.3
+	 */
+	const RECURRING = array(
+		self::HOOK_TICK,
+		'revivepress/logs/cleanup',
+		'revivepress/insights/cleanup',
+		'revivepress/insights/weekly_report',
+		'revivepress/seo/sync',
+		'revivepress/social/maintenance',
+		'revivepress/social/queue',
+	);
+
+	/**
 	 * Hook for an object type.
 	 *
 	 * @param string $object_type post|rule.
@@ -222,5 +253,155 @@ final class Scheduler {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * How many RevivePress background tasks are still pending long after
+	 * their due time, a sign the queue is not being run (no WP-Cron).
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param int $grace Seconds past due before a task counts as late.
+	 * @param int $limit Most tasks to count.
+	 *
+	 * @return int
+	 */
+	public static function late_tasks( $grace, $limit = 100 ) {
+		if ( ! \function_exists( 'as_get_scheduled_actions' ) || ! \class_exists( '\ActionScheduler_Store' ) ) {
+			return 0;
+		}
+
+		$ids = \as_get_scheduled_actions(
+			array(
+				'group'        => self::GROUP,
+				'status'       => \ActionScheduler_Store::STATUS_PENDING,
+				'date'         => \gmdate( 'Y-m-d H:i:s', Clock::now() - (int) $grace ),
+				'date_compare' => '<=',
+				'per_page'     => (int) $limit,
+			),
+			'ids'
+		);
+
+		return \is_array( $ids ) ? \count( $ids ) : 0;
+	}
+
+	/**
+	 * Move the tasks of the old group into GROUP, once per version: going
+	 * back to 2.1.2 for a while queues tasks in the old group again.
+	 *
+	 * Tasks queued before the update would otherwise not be found by the
+	 * checks for an existing task, and be queued again. Finished tasks move
+	 * too, so the Scheduled Tasks screen keeps its history.
+	 *
+	 * Runs on `init` before anything looks for or queues a task.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @return void
+	 */
+	public static function merge_old_group() {
+		global $wpdb;
+
+		if ( REVIVEPRESS_VERSION === \get_option( self::MERGED_OPTION ) || ! \class_exists( '\ActionScheduler_Store' ) ) {
+			return;
+		}
+
+		$groups  = $wpdb->prefix . 'actionscheduler_groups';
+		$actions = $wpdb->prefix . 'actionscheduler_actions';
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$suppress = $wpdb->suppress_errors();
+		$ids      = $wpdb->get_results( $wpdb->prepare( "SELECT slug, group_id FROM {$groups} WHERE slug IN ( %s, %s )", self::GROUP, self::OLD_GROUP ), OBJECT_K );
+		$done     = '' === $wpdb->last_error;
+
+		if ( $done && isset( $ids[ self::OLD_GROUP ] ) ) {
+			$old = (int) $ids[ self::OLD_GROUP ]->group_id;
+
+			$done = false !== ( isset( $ids[ self::GROUP ] )
+				? $wpdb->update( $actions, array( 'group_id' => (int) $ids[ self::GROUP ]->group_id ), array( 'group_id' => $old ), '%d', '%d' )
+				: $wpdb->update( $groups, array( 'slug' => self::GROUP ), array( 'group_id' => $old ), '%s', '%d' ) );
+		}
+		$wpdb->suppress_errors( $suppress );
+		// phpcs:enable
+
+		// A failed query (missing tables) is tried again on the next request.
+		if ( $done ) {
+			\update_option( self::MERGED_OPTION, REVIVEPRESS_VERSION, true );
+		}
+	}
+
+	/**
+	 * Cancel extra copies of the plugin's repeating tasks.
+	 *
+	 * Two requests at the same moment can both queue a task, and Action
+	 * Scheduler then repeats each copy forever: the copies it queues after a
+	 * run are not checked for uniqueness. One copy is kept: the running one,
+	 * which queues its own next run, or else the earliest pending one.
+	 *
+	 * Cancelled rather than deleted: a copy may already be claimed by the
+	 * queue run in progress, which skips cancelled actions.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @return int Copies cancelled.
+	 */
+	public static function cancel_duplicates() {
+		if ( ! \function_exists( 'as_get_scheduled_actions' ) || ! \class_exists( '\ActionScheduler_Store' ) ) {
+			return 0;
+		}
+
+		$cancelled = 0;
+
+		foreach ( self::RECURRING as $hook ) {
+			$query = array(
+				'hook'     => $hook,
+				'args'     => array(),
+				'group'    => self::GROUP,
+				'status'   => \ActionScheduler_Store::STATUS_PENDING,
+				'orderby'  => 'date',
+				'order'    => 'ASC',
+				'per_page' => 50,
+			);
+
+			$pending = (array) \as_get_scheduled_actions( $query, 'ids' );
+			if ( empty( $pending ) ) {
+				continue;
+			}
+
+			$query['status']   = \ActionScheduler_Store::STATUS_RUNNING;
+			$query['per_page'] = 5;
+
+			// Running ones first: the first repeating copy is the one kept.
+			$ids = \array_merge( (array) \as_get_scheduled_actions( $query, 'ids' ), $pending );
+			if ( \count( $ids ) < 2 ) {
+				continue;
+			}
+
+			$store = \ActionScheduler_Store::instance();
+			$kept  = false;
+
+			foreach ( $ids as $action_id ) {
+				try {
+					$schedule = $store->fetch_action( $action_id )->get_schedule();
+
+					// A one-off run of the same task (such as the tick queued
+					// by the database tools) is no copy: it does not repeat.
+					if ( ! $schedule || ! $schedule->is_recurring() ) {
+						continue;
+					}
+
+					if ( ! $kept ) {
+						$kept = true;
+					} elseif ( \in_array( $action_id, $pending, false ) ) { // phpcs:ignore WordPress.PHP.StrictInArray.FoundNonStrictFalse
+						$store->cancel_action( $action_id );
+						++$cancelled;
+					}
+				} catch ( \Exception $e ) {
+					continue; // Already gone.
+				}
+			}
+		}
+
+		return $cancelled;
 	}
 }

@@ -360,7 +360,6 @@ class Database {
      */
     private function recreate_actionscheduler_tables() {
         $store = new \ActionScheduler_HybridStore();
-        // @phpstan-ignore-line
         add_action(
             'action_scheduler/created_table',
             array($store, 'set_autoincrement'),
@@ -368,13 +367,9 @@ class Database {
             2
         );
         $store_schema = new \ActionScheduler_StoreSchema();
-        // @phpstan-ignore-line
         $logger_schema = new \ActionScheduler_LoggerSchema();
-        // @phpstan-ignore-line
         $store_schema->register_tables( true );
-        // @phpstan-ignore-line
         $logger_schema->register_tables( true );
-        // @phpstan-ignore-line
         remove_action( 'action_scheduler/created_table', array($store, 'set_autoincrement'), 10 );
     }
 

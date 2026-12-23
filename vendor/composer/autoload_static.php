@@ -136,6 +136,8 @@ class ComposerStaticInita8bae6f2cb7f2c0d2e8ad5222b5e3f0b
         'RevivePress\\Pages\\HealthBadge' => __DIR__ . '/../..' . '/includes/Pages/HealthBadge.php',
         'RevivePress\\Pages\\Overlap' => __DIR__ . '/../..' . '/includes/Pages/Overlap.php',
         'RevivePress\\Pages\\ResultsTeaser' => __DIR__ . '/../..' . '/includes/Pages/ResultsTeaser.php',
+        'RevivePress\\Pages\\Tasks\\Store' => __DIR__ . '/../..' . '/includes/Pages/Tasks/Store.php',
+        'RevivePress\\Pages\\Tasks\\View' => __DIR__ . '/../..' . '/includes/Pages/Tasks/View.php',
         'RevivePress\\Tools\\Database' => __DIR__ . '/../..' . '/includes/Tools/Database.php',
         'RevivePress\\Tools\\SettingsLayout' => __DIR__ . '/../..' . '/includes/Tools/SettingsLayout.php',
         'RevivePress\\Tools\\Updates' => __DIR__ . '/../..' . '/includes/Tools/Updates.php',

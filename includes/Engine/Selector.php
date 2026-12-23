@@ -194,6 +194,101 @@ final class Selector {
     }
 
     /**
+     * Why a rule selection came back empty: the rule's filters are relaxed
+     * one at a time to find the first one that leaves no post.
+     *
+     * - `no_posts`: the rule's post types and statuses have no posts.
+     * - `age`: no post is in the rule's age window.
+     * - `filters`: the categories, tags, authors or featured-image filter
+     *   leave no post.
+     * - `queued`: every matching post is already waiting to be republished.
+     * - `excluded`: every matching post is excluded (per post, by ID, sticky,
+     *   unchanged since its last republish, failed or pending a rewrite).
+     * - `selection`: posts matched, but a selection listener (Search Console
+     *   targeting, AI evergreen selection) skipped them all.
+     *
+     * A handful of one-row queries; call it only after an empty run.
+     *
+     * @since 2.1.3
+     *
+     * @param int $rule_id Rule ID.
+     * @param int $now_utc Current UTC epoch.
+     *
+     * @return string Reason key, or '' for a rule that does not exist.
+     */
+    public function explain_empty( $rule_id, $now_utc ) {
+        $rule_id = (int) $rule_id;
+        $config = ( $rule_id ? $this->rule_config( $rule_id ) : null );
+        if ( null === $config ) {
+            return '';
+        }
+        $full = $this->build_rule_args(
+            $rule_id,
+            $config,
+            $now_utc,
+            1,
+            false
+        );
+        if ( empty( $full ) || empty( $full['post_type'] ) ) {
+            return 'no_posts';
+        }
+        $base = array(
+            'post_type'    => $full['post_type'],
+            'post_status'  => $full['post_status'],
+            'has_password' => false,
+        );
+        if ( !$this->any_post( $base ) ) {
+            return 'no_posts';
+        }
+        if ( !empty( $full['date_query'] ) && !$this->any_post( array_merge( $base, array(
+            'date_query' => $full['date_query'],
+        ) ) ) ) {
+            return 'age';
+        }
+        // The rule's own filters, without the engine's exclusions.
+        $filtered = $full;
+        unset($filtered['post__not_in']);
+        $filtered['meta_query'] = array();
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+        if ( isset( $config['thumbnail'] ) && 'enable' === $config['thumbnail'] ) {
+            $filtered['meta_query'][] = array(
+                'key'     => '_thumbnail_id',
+                'compare' => 'EXISTS',
+            );
+        }
+        if ( !$this->any_post( $filtered ) ) {
+            return 'filters';
+        }
+        if ( !$this->any_post( $full ) ) {
+            $waiting = $filtered;
+            $waiting['meta_query'][] = array(
+                'key'     => ScheduleStore::STATE_META,
+                'value'   => array(ScheduleStore::ACTIVE, ScheduleStore::QUEUED, ScheduleStore::RUNNING),
+                'compare' => 'IN',
+            );
+            return ( $this->any_post( $waiting ) ? 'queued' : 'excluded' );
+        }
+        return 'selection';
+    }
+
+    /**
+     * Whether a query finds at least one post.
+     *
+     * @since 2.1.3
+     *
+     * @param array $args WP_Query arguments.
+     *
+     * @return bool
+     */
+    private function any_post( array $args ) {
+        $args['posts_per_page'] = 1;
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = true;
+        $args['orderby'] = 'none';
+        return !empty( $this->get_posts( $args ) );
+    }
+
+    /**
      * Pending Rewrite & Republish copies: posts whose original still points
      * back to them. A leftover link meta on an ordinary post does not count.
      *

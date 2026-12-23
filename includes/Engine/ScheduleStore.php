@@ -750,22 +750,33 @@ final class ScheduleStore {
 	/**
 	 * Delete rows whose object no longer exists (bounded sweep).
 	 *
-	 * @param int $limit Maximum rows to examine.
+	 * @param int $limit Maximum rows to delete.
 	 *
 	 * @return int Number of rows deleted.
 	 */
 	public static function prune( $limit = 200 ) {
-		$deleted = 0;
+		global $wpdb;
 
-		foreach ( self::rows( 'post', array( self::ACTIVE, self::QUEUED, self::RUNNING, self::PAUSED, self::FAILED ), $limit ) as $row ) {
-			if ( ! \get_post( (int) $row['object_id'] ) ) {
-				self::delete_row( 'post', (int) $row['object_id'] );
-				\delete_post_meta( (int) $row['object_id'], self::STATE_META );
-				++$deleted;
-			}
+		// Finds the orphans in one query, wherever they are in the table.
+		$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				'SELECT s.object_id FROM ' . self::table() . ' AS s LEFT JOIN ' . $wpdb->posts . ' AS p ON p.ID = s.object_id WHERE s.object_type = %s AND s.state IN ( %s, %s, %s, %s, %s ) AND p.ID IS NULL LIMIT %d', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+				'post',
+				self::ACTIVE,
+				self::QUEUED,
+				self::RUNNING,
+				self::PAUSED,
+				self::FAILED,
+				(int) $limit
+			)
+		);
+
+		foreach ( (array) $ids as $post_id ) {
+			self::delete_row( 'post', (int) $post_id );
+			\delete_post_meta( (int) $post_id, self::STATE_META );
 		}
 
-		return $deleted;
+		return \count( (array) $ids );
 	}
 
 	/**

@@ -115,6 +115,8 @@ return array(
     'RevivePress\\Pages\\HealthBadge' => $baseDir . '/includes/Pages/HealthBadge.php',
     'RevivePress\\Pages\\Overlap' => $baseDir . '/includes/Pages/Overlap.php',
     'RevivePress\\Pages\\ResultsTeaser' => $baseDir . '/includes/Pages/ResultsTeaser.php',
+    'RevivePress\\Pages\\Tasks\\Store' => $baseDir . '/includes/Pages/Tasks/Store.php',
+    'RevivePress\\Pages\\Tasks\\View' => $baseDir . '/includes/Pages/Tasks/View.php',
     'RevivePress\\Tools\\Database' => $baseDir . '/includes/Tools/Database.php',
     'RevivePress\\Tools\\SettingsLayout' => $baseDir . '/includes/Tools/SettingsLayout.php',
     'RevivePress\\Tools\\Updates' => $baseDir . '/includes/Tools/Updates.php',

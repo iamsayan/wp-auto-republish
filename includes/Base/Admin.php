@@ -12,6 +12,8 @@ namespace RevivePress\Base;
 
 use RevivePress\Helpers\Hooker;
 use RevivePress\Base\BaseController;
+use RevivePress\Engine\Scheduler;
+use RevivePress\Pages\Tasks\View as TasksView;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,12 +25,19 @@ class Admin extends BaseController
 	use Hooker;
 
 	/**
+	 * Slug of the Scheduled Tasks screen.
+	 *
+	 * @since 2.1.3
+	 */
+	const TASKS_PAGE = 'revivepress-scheduled-tasks';
+
+	/**
 	 * Register hooks.
 	 */
 	public function register() {
 		$this->action( "plugin_action_links_{$this->plugin}", 'settings_link', 10, 1 );
 		$this->action( 'admin_menu', 'menu_items', 99 );
-		$this->action( 'admin_footer', 'do_footer', 99 );
+		$this->filter( 'submenu_file', 'tasks_menu_link', 99 );
 		$this->action( 'plugin_row_meta', 'meta_links', 10, 2 );
 		$this->action( 'admin_footer_text', 'admin_footer', 999 );
 		$this->filter( 'action_scheduler_pastdue_actions_check_pre', 'as_exclude_pastdue_actions' );
@@ -49,20 +58,20 @@ class Admin extends BaseController
 
 	/**
 	 * Add the RevivePress > Scheduled Tasks submenu (Action Scheduler's admin
-	 * view) and, by default, hide Action Scheduler's own Tools menu item.
+	 * view with only our tasks) and, by default, hide Action Scheduler's own Tools menu item.
 	 */
 	public function menu_items() {
 		$manage_options_cap = $this->do_filter( 'manage_options_capability', 'manage_options' );
 
 		// Add custom Action Schedular page.
 		if ( class_exists( 'ActionScheduler_AdminView' ) ) {
-			$as = \ActionScheduler_AdminView::instance();
+			$as = new TasksView();
 			$hook_suffix = add_submenu_page(
 				'revivepress',
 				__( 'Scheduled Tasks', 'wp-auto-republish' ),
 				__( 'Scheduled Tasks', 'wp-auto-republish' ),
 				$manage_options_cap,
-				'revivepress-scheduled-tasks',
+				self::TASKS_PAGE,
 				array( $as, 'render_admin_ui' )
 			);
 			add_action( 'load-' . $hook_suffix , array( $as, 'process_admin_ui' ) );
@@ -75,17 +84,35 @@ class Admin extends BaseController
 	}
 
 	/**
-	 * Make the Scheduled Tasks menu item open in a new tab, pre-filtered to
-	 * the plugin's pending actions.
+	 * Open the Scheduled Tasks menu item on the pending tasks. Unfiltered, the
+	 * list starts with the oldest finished ones.
+	 *
+	 * Runs right before the menu is printed: WordPress has already used the
+	 * plain page slug to find the screen and check access to it.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string|null $submenu_file Submenu item to highlight.
+	 * @return string|null
 	 */
-	public function do_footer() { ?>
-		<script type="text/javascript">
-			jQuery( document ).ready( function( $ ) {
-				let rvpTaskItem = $( "ul#adminmenu .toplevel_page_revivepress ul.wp-submenu li a[href*='revivepress-scheduled-tasks']" );
-				rvpTaskItem.attr( { target: '_blank', href: rvpTaskItem.attr( 'href' ) + '&status=pending&s=revivepress' } );
-			} );
-		</script>
-		<?php
+	public function tasks_menu_link( $submenu_file ) {
+		global $submenu, $plugin_page;
+
+		if ( empty( $submenu['revivepress'] ) || ! is_array( $submenu['revivepress'] ) ) {
+			return $submenu_file;
+		}
+
+		foreach ( $submenu['revivepress'] as $key => $item ) {
+			if ( isset( $item[2] ) && self::TASKS_PAGE === $item[2] ) {
+				$link = 'admin.php?page=' . self::TASKS_PAGE . '&amp;status=pending';
+
+				$submenu['revivepress'][ $key ][2] = $link; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+				return self::TASKS_PAGE === $plugin_page ? $link : $submenu_file;
+			}
+		}
+
+		return $submenu_file;
 	}
 
 	/**
@@ -111,7 +138,7 @@ class Admin extends BaseController
 	public function admin_footer( $content ) {
 		$current_screen = get_current_screen();
 		if ( $current_screen && 'toplevel_page_revivepress' === $current_screen->id ) {
-			$content = __( 'Thank you for using', 'wp-auto-republish' ) . ' <a href="https://wprevivepress.com/" target="_blank" style="font-weight: 500;">RevivePress</a>';
+			$content = __( 'Thank you for using', 'wp-auto-republish' ) . ' <a href="' . esc_url( add_query_arg( \RevivePress\Helpers\Docs::utm( 'admin-footer' ), 'https://wprevivepress.com/' ) ) . '" target="_blank" style="font-weight: 500;">RevivePress</a>';
 			$content .= ' &bull; <a href="https://wordpress.org/support/plugin/wp-auto-republish/reviews/?filter=5#new-post" target="_blank" style="font-weight: 500;">' . __( 'Rate it', 'wp-auto-republish' ) . '</a> (<span style="color:#ffa000;">★★★★★</span>) ' . esc_html__( 'on WordPress.org, if you like this plugin.', 'wp-auto-republish' );
 			$content = '<span>' . $content . '</span>';
 		}
@@ -144,13 +171,8 @@ class Admin extends BaseController
 		$num_pastdue_actions = (int) $store->query_actions( $query_args, 'count' );
 
 		if ( 0 !== $num_pastdue_actions ) {
-			// Both groups are ours: the durable engine schedules into
-			// `revivepress` (Engine\Scheduler::GROUP) while the helper trait
-			// still uses the legacy `wp-auto-republish` group.
-			foreach ( array( 'wp-auto-republish', 'revivepress' ) as $group ) {
-				$query_args['group']  = $group;
-				$num_pastdue_actions -= (int) $store->query_actions( $query_args, 'count' );
-			}
+			$query_args['group']  = Scheduler::GROUP;
+			$num_pastdue_actions -= (int) $store->query_actions( $query_args, 'count' );
 
 			$num_pastdue_actions = max( 0, $num_pastdue_actions );
 		}

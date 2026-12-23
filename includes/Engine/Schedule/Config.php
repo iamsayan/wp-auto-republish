@@ -579,8 +579,17 @@ final class Config {
         // Accept the datetime-local `T` separator and a missing seconds part
         // ("2026-05-15 09:30"): the v1 list was parsed with strtotime(), so
         // such lines exist in migrated schedules and were silently dropped.
-        if ( preg_match( '/^(\\d{4}-\\d{2}-\\d{2})[T ](\\d{2}:\\d{2})(:\\d{2})?$/', $value, $m ) ) {
-            $value = $m[1] . ' ' . $m[2] . (( isset( $m[3] ) && '' !== $m[3] ? $m[3] : ':00' ));
+        // One-digit months, days and hours ("2026-5-15 9:30") are padded.
+        if ( preg_match( '/^(\\d{4})-(\\d{1,2})-(\\d{1,2})[T ]+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/', $value, $m ) ) {
+            $value = sprintf(
+                '%s-%02d-%02d %02d:%s:%s',
+                $m[1],
+                $m[2],
+                $m[3],
+                $m[4],
+                $m[5],
+                ( isset( $m[6] ) ? $m[6] : '00' )
+            );
         }
         $epoch = Clock::local_to_utc( $value );
         if ( null === $epoch ) {

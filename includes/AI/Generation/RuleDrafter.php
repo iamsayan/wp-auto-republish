@@ -612,7 +612,7 @@ final class RuleDrafter {
 		}
 
 		if ( '' !== $time && ! \in_array( $repeats, array( 'minutes', 'hourly' ), true ) ) {
-			/* translators: 1: when, 2: time of day. */
+			/* translators: 1: schedule summary, e.g. "Every Mon"; 2: time of day, e.g. "10:00 am". */
 			$text = \sprintf( \__( '%1$s at %2$s', 'wp-auto-republish' ), $text, $time );
 		}
 
@@ -682,17 +682,17 @@ final class RuleDrafter {
 
 		$n     = (int) $number;
 		$units = array(
-			/* translators: %s: number. */
+			/* translators: %s: number of years. */
 			'y' => \_n( '%s year', '%s years', $n, 'wp-auto-republish' ),
-			/* translators: %s: number. */
+			/* translators: %s: number of months. */
 			'm' => \_n( '%s month', '%s months', $n, 'wp-auto-republish' ),
-			/* translators: %s: number. */
+			/* translators: %s: number of weeks. */
 			'w' => \_n( '%s week', '%s weeks', $n, 'wp-auto-republish' ),
-			/* translators: %s: number. */
+			/* translators: %s: number of days. */
 			'd' => \_n( '%s day', '%s days', $n, 'wp-auto-republish' ),
-			/* translators: %s: number. */
+			/* translators: %s: number of hours. */
 			'h' => \_n( '%s hour', '%s hours', $n, 'wp-auto-republish' ),
-			/* translators: %s: number. */
+			/* translators: %s: number of minutes. */
 			'i' => \_n( '%s minute', '%s minutes', $n, 'wp-auto-republish' ),
 		);
 

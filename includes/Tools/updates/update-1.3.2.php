@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * %wpar_*% permalink tags to %rvp_*%.
  */
 function revivepress_1_3_2_migration() {
-	as_unschedule_all_actions( 'wpar/global_republish_fetch_posts' ); // @phpstan-ignore-line
+	as_unschedule_all_actions( 'wpar/global_republish_fetch_posts' );
 
 	// The `republish_rule` capabilities this routine used to grant belong to a
 	// post type removed in 2.0. Granting them here re-added them after

@@ -105,6 +105,10 @@ final class ScheduleRest {
                     'required'          => false,
                     'sanitize_callback' => 'absint',
                 ),
+                'rule_id' => array(
+                    'required'          => false,
+                    'sanitize_callback' => 'absint',
+                ),
             ),
         )) );
     }
@@ -244,7 +248,13 @@ final class ScheduleRest {
                 'unit'   => ( isset( $config['after_unit'] ) ? $config['after_unit'] : 'days' ),
             );
         }
+        $raw_dates = ( isset( $config['dates'] ) ? $config['dates'] : array() );
         $config = Config::sanitize( $config );
+        $past_once = '';
+        // Runs the saved rule already had, as long as its schedule stays the
+        // same series: "end after N runs" may have finished it.
+        $rule = ( $request->get_param( 'rule_id' ) ? RuleStore::get( (int) $request->get_param( 'rule_id' ) ) : null );
+        $occurrences = ( $rule && !Config::starts_new_series( RuleStore::schedule_from_config( RuleStore::decode_config( $rule ) ), $config ) ? (int) $rule['occurrences'] : 0 );
         $warnings = array();
         $enabled = Config::is_enabled( $config );
         $now = Clock::now();
@@ -263,11 +273,29 @@ final class ScheduleRest {
                 // as an ordinary upcoming run.
                 $once = Recurrence::first( $config, $now );
                 if ( null !== $once && $once <= $now ) {
-                    $warnings[] = \__( 'This date and time is in the past — it will run right away once saved.', 'wp-auto-republish' );
+                    $past_once = \__( 'This date and time is in the past — it will run right away once saved.', 'wp-auto-republish' );
+                    $warnings[] = $past_once;
                 }
             }
         }
         if ( 'custom' === $config['mode'] ) {
+            // A line that is not a date is dropped on save: name it.
+            $lines = ( \is_array( $raw_dates ) ? \array_values( $raw_dates ) : \preg_split( '/\\r\\n|\\r|\\n/', (string) $raw_dates ) );
+            $bad = array();
+            foreach ( (array) $lines as $index => $line ) {
+                if ( \is_scalar( $line ) && '' !== \trim( (string) $line ) && null === Config::sanitize_datetime( $line ) ) {
+                    $bad[] = \number_format_i18n( $index + 1 );
+                }
+            }
+            if ( $bad && !empty( $config['dates'] ) ) {
+                /* translators: %s: line number, or several separated by commas. */
+                $warnings[] = \sprintf( \_n(
+                    'Line %s of the custom dates is not a valid date. Use YYYY-MM-DD HH:MM, for example 2030-05-15 09:30.',
+                    'Lines %s of the custom dates are not valid dates. Use YYYY-MM-DD HH:MM, for example 2030-05-15 09:30.',
+                    \count( $bad ),
+                    'wp-auto-republish'
+                ), \implode( ', ', $bad ) );
+            }
             if ( empty( $config['dates'] ) ) {
                 $warnings[] = \__( 'Add at least one valid date (YYYY-MM-DD HH:MM:SS).', 'wp-auto-republish' );
             } else {
@@ -295,16 +323,26 @@ final class ScheduleRest {
         if ( '' !== $config['window_start'] && substr( $config['window_start'], 0, 5 ) === substr( $config['window_end'], 0, 5 ) ) {
             $warnings[] = \__( 'The daily window start and end are identical.', 'wp-auto-republish' );
         }
+        if ( 'recurring' === $config['mode'] && ('' === $config['window_start']) !== ('' === $config['window_end']) ) {
+            $warnings[] = \__( 'The daily window needs both a start and an end time. Fill in both, or clear both to run at any time.', 'wp-auto-republish' );
+        }
         $runs = (int) $this->do_filter( 'preview/runs', 5 );
-        $preview_local = ( $enabled ? $this->format_epochs( Recurrence::preview( $config, $now, $runs ) ) : array() );
-        if ( $enabled && empty( $preview_local ) ) {
+        $preview_local = ( $enabled ? $this->format_epochs( Recurrence::preview(
+            $config,
+            $now,
+            $runs,
+            $occurrences
+        ) ) : array() );
+        // Only when nothing above explains it (a missing start date does).
+        if ( $enabled && empty( $preview_local ) && empty( $warnings ) ) {
             $warnings[] = \__( 'No upcoming runs — this schedule has finished.', 'wp-auto-republish' );
         }
         return \rest_ensure_response( array(
-            'valid'    => $enabled && !empty( $preview_local ),
-            'summary'  => RulesPage::schedule_summary( $config ),
-            'preview'  => $preview_local,
-            'warnings' => $warnings,
+            'valid'     => $enabled && !empty( $preview_local ),
+            'summary'   => RulesPage::schedule_summary( $config ),
+            'preview'   => $preview_local,
+            'warnings'  => $warnings,
+            'past_once' => $past_once,
         ) );
     }
 

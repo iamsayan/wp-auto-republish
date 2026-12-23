@@ -14,6 +14,6 @@ defined( 'ABSPATH' ) || exit;
  * v1.3.5 migration: drop the retired "next date" scheduling action.
  */
 function revivepress_1_3_5_migration() {
-	as_unschedule_all_actions( 'wpar/global_schedule_next_date' ); // @phpstan-ignore-line
+	as_unschedule_all_actions( 'wpar/global_schedule_next_date' );
 }
 revivepress_1_3_5_migration();

@@ -438,10 +438,12 @@ final class Server {
 		$granted = $row['scope'];
 		if ( '' !== $scope ) {
 			$asked = Store::normalize_scope( $scope );
-			if ( Store::scope_allows_write( $asked ) && ! Store::scope_allows_write( $granted ) ) {
-				return new \WP_Error( 'invalid_scope', 'A refresh cannot add scopes that were not granted.' );
+			// Asking for more gets what was granted (the response names it):
+			// the token is already used up here, so an error would
+			// disconnect the app.
+			if ( ! Store::scope_allows_write( $asked ) || Store::scope_allows_write( $granted ) ) {
+				$granted = $asked;
 			}
-			$granted = $asked;
 		}
 
 		$tokens = Store::issue_tokens( $client_id, (int) $row['user_id'], $granted, $row['grant_id'], $stored_rs );

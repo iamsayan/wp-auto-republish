@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * that re-queued it), the WP-Cron health check and its option.
  */
 function revivepress_1_3_7_migration() {
-	as_unschedule_all_actions( 'wpar/global_schedule_next_date' ); // @phpstan-ignore-line
+	as_unschedule_all_actions( 'wpar/global_schedule_next_date' );
 	wp_clear_scheduled_hook( 'wpar/schedular_health_check' );
 	delete_option( 'wpar_next_scheduled' );
 }

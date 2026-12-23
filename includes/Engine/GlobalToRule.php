@@ -39,8 +39,17 @@ final class GlobalToRule {
 
 	/**
 	 * Option holding the seeded rule ID (> 0 = unification done).
+	 * NOTHING_TO_SEED marks a brand-new install, which has no legacy
+	 * settings to carry over and starts without a rule.
 	 */
 	const FLAG_OPTION = 'rvp_unified_rule_id';
+
+	/**
+	 * FLAG_OPTION value of a brand-new install (set by Base\Activate).
+	 *
+	 * @since 2.1.3
+	 */
+	const NOTHING_TO_SEED = -1;
 
 	/**
 	 * Lock row guarding against concurrent seeding runs (Engine\Lock; a
@@ -72,7 +81,7 @@ final class GlobalToRule {
 	 * @return bool
 	 */
 	public static function is_unified() {
-		return (int) \get_option( self::FLAG_OPTION ) > 0;
+		return 0 !== (int) \get_option( self::FLAG_OPTION );
 	}
 
 	/**
@@ -92,6 +101,12 @@ final class GlobalToRule {
 			return $unified_id;
 		}
 
+		// Brand-new install: nothing to carry over. The user starts from
+		// the empty Rules screen and turns on a ready-made rule there.
+		if ( self::NOTHING_TO_SEED === $unified_id ) {
+			return 0;
+		}
+
 		if ( ! Coordinator::v2_enabled() ) {
 			return 0; // Legacy engine still owns the cycle; unify after it flips.
 		}
@@ -108,6 +123,9 @@ final class GlobalToRule {
 			$done = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::FLAG_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			if ( $done > 0 ) {
 				return $done;
+			}
+			if ( self::NOTHING_TO_SEED === $done ) {
+				return 0;
 			}
 
 			// Resume: a previous run created the seed but died before the flag.

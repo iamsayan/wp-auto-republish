@@ -60,33 +60,57 @@ class Activate
 			\RevivePress\AI\Mcp\OAuth\Store::install();
 		}
 
-		if ( ! get_option( 'rvp_schedules_state' ) ) {
-			// A prior plugin version, a 2.0-dev site, or any saved settings are
-			// all proof this is an upgrade with legacy data to carry over. Only
-			// when none of them exist (a genuine first activation) is the
-			// engine gate opened immediately and the migration skipped.
-			$has_legacy = $installed_version
-				|| get_option( 'revivepress_state' )
-				|| get_option( 'wpar_plugin_settings' );
-
-			if ( ! $has_legacy ) {
-				// Fresh install: nothing to migrate — the durable engine
-				// owns the cycle immediately (Global → Rule unification
-				// also seeds the first rule from defaults on first boot).
-				update_option( 'rvp_schedules_state', 'ready', false );
-				update_option( 'revivepress_state', array(
-					'engine'   => 'v2',
-					'migrated' => time(),
-					'v3'       => time(),
-				), false );
-			}
-		}
+		self::open_fresh_site( $installed_version );
 
 		self::seed_logging_setting();
 
 		self::do_action( 'plugin_activate' );
 
 		flush_rewrite_rules();
+	}
+
+	/**
+	 * Open the engine gate on a site with no data of an earlier version.
+	 *
+	 * Also called by Coordinator::boot(): the activation hook runs on one
+	 * site only, so the other sites of a network (and sites added later)
+	 * were taken for upgrades and got an enabled Global Republish rule that
+	 * nobody had created.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string|false $installed_version Stored version, read before it is written.
+	 *
+	 * @return bool Whether this is a fresh site and the gate was opened.
+	 */
+	public static function open_fresh_site( $installed_version ) {
+		if ( get_option( 'rvp_schedules_state' ) ) {
+			return false;
+		}
+
+		// A prior plugin version, a 2.0-dev site, or any saved settings are
+		// all proof this is an upgrade with legacy data to carry over. Only
+		// when none of them exist (a genuine first activation) is the
+		// engine gate opened immediately and the migration skipped.
+		if ( $installed_version || get_option( 'revivepress_state' ) || get_option( 'wpar_plugin_settings' ) ) {
+			return false;
+		}
+
+		// Fresh install: nothing to migrate — the durable engine
+		// owns the cycle immediately.
+		update_option( 'rvp_schedules_state', 'ready', false );
+
+		// No legacy Global settings either, so no Global Republish
+		// rule is seeded: a new user turns on a ready-made rule
+		// from the empty Rules screen instead (since 2.1.3).
+		update_option( \RevivePress\Engine\GlobalToRule::FLAG_OPTION, \RevivePress\Engine\GlobalToRule::NOTHING_TO_SEED, true );
+		update_option( 'revivepress_state', array(
+			'engine'   => 'v2',
+			'migrated' => time(),
+			'v3'       => time(),
+		), false );
+
+		return true;
 	}
 
 	/**

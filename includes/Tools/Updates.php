@@ -44,6 +44,7 @@ class Updates extends BaseController {
         '1.3.5' => 'updates/update-1.3.5.php',
         '1.3.7' => 'updates/update-1.3.7.php',
         '2.0.0' => 'updates/update-2.0.0.php',
+        '2.1.3' => 'updates/update-2.1.3.php',
     );
 
     /**

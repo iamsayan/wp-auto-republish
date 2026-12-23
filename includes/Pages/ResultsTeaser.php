@@ -15,7 +15,6 @@
 
 namespace RevivePress\Pages;
 
-
 use RevivePress\Helpers\Hooker;
 defined( 'ABSPATH' ) || exit;
 
@@ -26,6 +25,7 @@ class ResultsTeaser
 {
 
 	use Hooker;
+
 	/**
 	 * Menu slug (same as the premium screen).
 	 */
@@ -112,7 +112,7 @@ class ResultsTeaser
 			return (string) revivepress_fs()->get_upgrade_url();
 		}
 
-		return admin_url( 'admin.php?page=revivepress-pricing' );
+		return add_query_arg( \RevivePress\Helpers\Docs::utm( 'upgrade' ), 'https://wprevivepress.com/pricing/' );
 	}
 
 	/**
